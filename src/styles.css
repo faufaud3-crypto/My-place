@@ -33,7 +33,9 @@ html, body, #root { height: 100%; }
 html { -webkit-text-size-adjust: 100%; }
 body {
   margin: 0;
-  background: var(--bg);
+  background-color: var(--bg);
+  background-image: linear-gradient(180deg, var(--surface-2) 0, var(--bg) 320px);
+  background-repeat: no-repeat;
   color: var(--text);
   font-family: var(--font-body);
   font-size: 17px;
@@ -65,7 +67,7 @@ a { color: var(--primary); }
 .page-subtitle { color: var(--text-soft); margin: 0 0 20px; }
 .section-title {
   font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em;
-  color: var(--text-soft); margin: 24px 4px 8px;
+  color: var(--primary); margin: 24px 4px 8px;
 }
 .back {
   display: inline-flex; align-items: center; gap: 2px; min-height: 44px;
@@ -95,6 +97,7 @@ a { color: var(--primary); }
   width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center;
   background: var(--primary-soft); color: var(--primary); flex: none;
 }
+.list-icon.alt { background: color-mix(in srgb, var(--accent) 22%, var(--surface)); color: var(--accent); }
 .chev { color: var(--text-soft); flex: none; }
 
 /* ---------- Boutons ---------- */
@@ -132,8 +135,8 @@ a { color: var(--primary); }
   text-align: left; min-height: 84px; box-shadow: var(--shadow);
 }
 .theme-swatch.selected { border-color: var(--primary); }
-.theme-dots { display: flex; gap: 6px; margin-bottom: 8px; }
-.theme-dots span { width: 22px; height: 22px; border-radius: 50%; border: 1px solid rgb(0 0 0 / 0.06); }
+.theme-strip { display: flex; height: 34px; border-radius: 10px; overflow: hidden; margin-bottom: 8px; border: 1px solid rgb(0 0 0 / 0.06); }
+.theme-strip span { flex: 1; }
 
 .segmented { display: flex; background: var(--surface-2); border-radius: 999px; padding: 4px; }
 .segmented button {
@@ -158,6 +161,7 @@ a { color: var(--primary); }
   color: var(--text-soft); font-size: 11px; font-weight: 500; border-radius: 14px;
 }
 .bottom-nav a.active { color: var(--primary); }
+.bottom-nav a.active svg { background: var(--primary-soft); border-radius: 999px; padding: 3px 14px; box-sizing: content-box; }
 .bottom-nav a.active svg { transform: translateY(-1px); }
 
 /* ---------- Fenêtre de confirmation ---------- */

@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, getKV, setKV } from './db';
 
-export type ThemeId = 'rose' | 'lilas' | 'creme' | 'sable';
+export type ThemeId = string;
 export type ColorMode = 'clair' | 'sombre' | 'auto';
 
 export interface AppSettings {
@@ -9,7 +9,7 @@ export interface AppSettings {
   mode: ColorMode;
 }
 
-export const DEFAULT_SETTINGS: AppSettings = { theme: 'rose', mode: 'clair' };
+export const DEFAULT_SETTINGS: AppSettings = { theme: 'jacarta', mode: 'clair' };
 
 const KEY = 'settings';
 

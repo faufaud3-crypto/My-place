@@ -13,9 +13,9 @@ export default function MenuPage() {
         <section key={g}>
           <h2 className="section-title">{g}</h2>
           <div className="list">
-            {MODULES.filter((m) => m.group === g).map((m) => (
+            {MODULES.filter((m) => m.group === g).map((m, i) => (
               <Link key={m.id} to={m.path} className="list-item">
-                <span className="list-icon">
+                <span className={`list-icon ${i % 2 ? 'alt' : ''}`}>
                   <m.icon size={20} strokeWidth={1.8} />
                 </span>
                 <span className="grow">

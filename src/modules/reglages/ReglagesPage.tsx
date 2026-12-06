@@ -48,12 +48,12 @@ function ApparenceSection() {
             onClick={() => updateSettings({ theme: t.id })}
             aria-pressed={s.theme === t.id}
           >
-            <div className="theme-dots">
-              <span style={{ background: t.light.primary }} />
-              <span style={{ background: t.light.primarySoft }} />
-              <span style={{ background: t.light.accent }} />
+            <div className="theme-strip">
+              {t.swatches.map((c) => (
+                <span key={c} style={{ background: c }} />
+              ))}
             </div>
-            <strong style={{ fontSize: 15 }}>{t.name}</strong>
+            <strong style={{ fontSize: 15, color: t.light.text }}>{t.name}</strong>
           </button>
         ))}
       </div>
@@ -73,8 +73,8 @@ function ApparenceSection() {
           ))}
         </div>
         <p className="muted small" style={{ margin: '8px 0 0' }}>
-          « Auto » suit le réglage de ton iPhone. D'autres personnalisations (fonds, polices, stickers…)
-          arriveront à l'étape 5.
+          « Auto » suit le réglage de ton iPhone. Tu pourras aussi créer tes propres couleurs, fonds,
+          polices et stickers à l'étape 5.
         </p>
       </div>
     </section>
