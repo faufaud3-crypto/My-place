@@ -1,0 +1,28 @@
+import { lazy } from 'react';
+import {
+  Sun, CalendarDays, Lightbulb, FolderHeart, Home, Wallet, UtensilsCrossed, Clapperboard,
+  Dumbbell, FileText, Target, Moon, Film, Quote, Settings,
+} from 'lucide-react';
+import type { ModuleDef } from '../core/modules';
+
+export const MODULES: ModuleDef[] = [
+  { id: 'accueil', title: "Aujourd'hui", icon: Sun, path: '/', group: 'Quotidien', page: lazy(() => import('./accueil/AccueilPage')) },
+  { id: 'calendrier', title: 'Tâches & calendrier', icon: CalendarDays, path: '/calendrier', group: 'Quotidien', plannedStep: 1 },
+  { id: 'idees', title: 'Boîte à idées', icon: Lightbulb, path: '/idees', group: 'Quotidien', plannedStep: 1 },
+  { id: 'projets', title: 'Projets', icon: FolderHeart, path: '/projets', group: 'Création', plannedStep: 2 },
+  { id: 'tiktok', title: 'TikTok Nostalgie', icon: Clapperboard, path: '/tiktok', group: 'Création', plannedStep: 7 },
+  { id: 'maison', title: 'Maison & Ménage', icon: Home, path: '/maison', group: 'Foyer', plannedStep: 3 },
+  { id: 'budget', title: 'Budget', icon: Wallet, path: '/budget', group: 'Foyer', plannedStep: 4 },
+  { id: 'repas', title: 'Repas & Courses', icon: UtensilsCrossed, path: '/repas', group: 'Foyer', plannedStep: 6 },
+  { id: 'admin', title: 'Administratif', icon: FileText, path: '/administratif', group: 'Foyer', plannedStep: 9 },
+  { id: 'sport', title: 'Sport', icon: Dumbbell, path: '/sport', group: 'Moi', plannedStep: 8 },
+  { id: 'objectifs', title: 'Objectifs', icon: Target, path: '/objectifs', group: 'Moi', plannedStep: 10 },
+  { id: 'cycle', title: 'Cycle', icon: Moon, path: '/cycle', group: 'Moi', plannedStep: 10 },
+  { id: 'films', title: 'Films & séries', icon: Film, path: '/films', group: 'Moi', plannedStep: 10 },
+  { id: 'citations', title: 'Citations de films', icon: Quote, path: '/citations', group: 'Moi', plannedStep: 10 },
+  { id: 'reglages', title: 'Réglages', icon: Settings, path: '/reglages', group: 'App', page: lazy(() => import('./reglages/ReglagesPage')) },
+];
+
+export function findModule(id: string): ModuleDef | undefined {
+  return MODULES.find((m) => m.id === id);
+}
