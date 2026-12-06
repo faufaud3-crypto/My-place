@@ -18,6 +18,8 @@ import { REPAS_WIDGETS } from './repas/widgets';
 import { foodSearch, pantrySearch, recipeSearch } from './repas/search';
 import { TIKTOK_WIDGETS } from './tiktok/widgets';
 import { tiktokSearch } from './tiktok/search';
+import { SPORT_WIDGETS } from './sport/widgets';
+import { sportSearch } from './sport/search';
 
 export const MODULES: ModuleDef[] = [
   { id: 'accueil', title: "Aujourd'hui", icon: Sun, path: '/', group: 'Quotidien', page: lazy(() => import('./accueil/AccueilPage')) },
@@ -50,7 +52,10 @@ export const MODULES: ModuleDef[] = [
     page: lazy(() => import('./repas/RepasPage')), widgets: REPAS_WIDGETS, search: [recipeSearch, pantrySearch, foodSearch],
   },
   { id: 'admin', title: 'Administratif', icon: FileText, path: '/administratif', group: 'Foyer', plannedStep: 9 },
-  { id: 'sport', title: 'Sport', icon: Dumbbell, path: '/sport', group: 'Moi', plannedStep: 8 },
+  {
+    id: 'sport', title: 'Sport', icon: Dumbbell, path: '/sport', group: 'Moi',
+    page: lazy(() => import('./sport/SportPage')), widgets: SPORT_WIDGETS, search: [sportSearch],
+  },
   { id: 'objectifs', title: 'Objectifs', icon: Target, path: '/objectifs', group: 'Moi', plannedStep: 10 },
   { id: 'cycle', title: 'Cycle', icon: Moon, path: '/cycle', group: 'Moi', plannedStep: 10 },
   { id: 'films', title: 'Films & séries', icon: Film, path: '/films', group: 'Moi', plannedStep: 10 },

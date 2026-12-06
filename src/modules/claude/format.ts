@@ -13,7 +13,10 @@ import {
 } from '../repas/logic';
 import { cleanUnit, parseQty, qtyLabel } from '../repas/units';
 import { TK_CATEGORIES, TK_FORMATS, TK_STATUS, blankContent, catInfo, hashtagHint, needsYear } from '../tiktok/logic';
-import type { TkStatus } from '../../core/types';
+import type { SpExercise, SpProgram, TkStatus } from '../../core/types';
+import {
+  EQUIPMENT, MUSCLES, WEEKDAY_NAMES, blankExercise, blankItem, blankProgram, blankWorkout, equipText, findExercise, getSportPrefs, itemLabel, progressOf, mainMetric, fmtMetric,
+} from '../sport/logic';
 
 /* =====================================================================
  * Échange avec Claude par copier-coller. Rien ne quitte le téléphone tout
@@ -31,6 +34,7 @@ export interface SummaryOptions {
   idees: boolean;
   repas?: boolean;
   tiktok?: boolean;
+  sport?: boolean;
 }
 
 export async function buildSummary(o: SummaryOptions): Promise<string> {
@@ -138,6 +142,36 @@ export async function buildSummary(o: SummaryOptions): Promise<string> {
     if (pub.length) out.push(`Dernières vidéos publiées : ${pub.map((c) => c.title).join(', ')}`);
     out.push('');
   }
+  if (o.sport) {
+    const [sessions, workouts, programs, exercises, prefs] = await Promise.all([
+      db.spSessions.orderBy('date').toArray(), db.spWorkouts.toArray(), db.spPrograms.toArray(), db.spExercises.toArray(), getSportPrefs(),
+    ]);
+    const exById = new Map(exercises.map((e) => [e.id, e]));
+    const done = sessions.filter((s) => s.status === 'faite');
+    const recent = done.filter((s) => s.date >= shift(t0, -28));
+    out.push('SPORT');
+    out.push(`Séances des 4 dernières semaines (${recent.length}) :`);
+    out.push(
+      ...(recent.length
+        ? recent.map((s) => `- ${jourCourt(s.date)} : ${s.name}${s.durationMin ? `, ${s.durationMin} min` : ''}${s.feeling ? `, ressenti ${s.feeling}/5` : ''}${s.note ? ` (${s.note})` : ''}`)
+        : ['- (aucune)']),
+    );
+    for (const w of workouts) out.push(`Séance « ${w.name} » : ${w.items.map((i) => `${exById.get(i.exerciseId)?.name ?? '?'} ${itemLabel(i, exById.get(i.exerciseId)?.mode ?? 'reps')}`).join(' ; ') || '(vide)'}`);
+    for (const p of programs.filter((x) => x.active))
+      out.push(`Programme « ${p.name} » : ${[...p.days].sort().map((d) => WEEKDAY_NAMES[d - 1]).join(', ') || 'sans jours'} → ${p.workoutIds.map((id) => workouts.find((w) => w.id === id)?.name).filter(Boolean).join(', ')}`);
+    const prog = exercises
+      .map((e) => ({ e, pts: progressOf(e.id, done) }))
+      .filter((x) => x.pts.length)
+      .map(({ e, pts }) => {
+        const m = mainMetric(pts, e.mode);
+        const vals = pts.map((p) => p.best[m]).filter((v): v is number => v != null);
+        return vals.length ? `${e.name} ${fmtMetric(vals[0], m)} → ${fmtMetric(vals[vals.length - 1], m)} (${pts.length} fois)` : null;
+      })
+      .filter(Boolean);
+    if (prog.length) out.push(`Progrès (première → dernière fois) : ${prog.slice(0, 25).join(' ; ')}`);
+    out.push(`Mon matériel : ${equipText(prefs.equipment)}`);
+    out.push('');
+  }
   out.push(`Mes catégories : ${cats.map((c) => c.name).join(', ')}`);
   return out.join('\n').trim();
 }
@@ -145,9 +179,11 @@ export async function buildSummary(o: SummaryOptions): Promise<string> {
 /* ---------------- 2. Texte à garder dans Claude ---------------- */
 
 export async function buildInstructions(): Promise<string> {
-  const [cats, projects, rooms, recipes] = await Promise.all([db.categories.orderBy('order').toArray(), db.projects.toArray(), db.rooms.orderBy('order').toArray(), db.recipes.toArray()]);
+  const [cats, projects, rooms, recipes, exercises, prefs] = await Promise.all([
+    db.categories.orderBy('order').toArray(), db.projects.toArray(), db.rooms.orderBy('order').toArray(), db.recipes.toArray(), db.spExercises.toArray(), getSportPrefs(),
+  ]);
   const active = projects.filter((p) => p.status !== 'archive').map((p) => p.name);
-  return `J’utilise une app d’organisation personnelle appelée My Place. Quand je te demande de m’aider à planifier (tâches, rendez-vous, ménage, idées, projets, repas, recettes, courses, vidéos TikTok) ou de lire un ticket de caisse, termine ta réponse par un bloc à copier que l’app sait lire, en respectant exactement ce format :
+  return `J’utilise une app d’organisation personnelle appelée My Place. Quand je te demande de m’aider à planifier (tâches, rendez-vous, ménage, idées, projets, repas, recettes, courses, vidéos TikTok, séances de sport) ou de lire un ticket de caisse, termine ta réponse par un bloc à copier que l’app sait lire, en respectant exactement ce format :
 
 #MYPLACE
 TACHE | titre | date=2026-12-08 | categorie=Pro | priorite=haute | duree=30 | projet=Nom du projet | repeter=semaine | note=…
@@ -166,6 +202,8 @@ TICKET | Lidl | date=2026-10-23 | total=164.61
 ARTICLE | nom lisible | prix=12.25 | quantite=0.307 | unite=kg | prixunitaire=49.90 | promo=oui | ticket=nom sur le ticket
 TIKTOK | titre | categorie=dessins animés | sujet=Totally Spies | annee=2002 | format=Voix off | statut=idee | date=2026-12-10 | concept=… | description=texte #tag1 #tag2 #tag3 #tag4 #tag5
 SCRIPT | une ligne du script
+SEANCE | nom de la séance | emoji=🍑 | programme=Nom du programme | jours=lundi, jeudi
+EXO | nom de l’exercice | series=3 | reps=12 | charge=8 | repos=60 | zone=fessiers | materiel=haltères
 #FIN
 
 Règles :
@@ -188,6 +226,12 @@ TikTok Nostalgie (années 2000) :
 - La description contient exactement 5 hashtags. Ton nostalgique, années 2000.
 - Les lignes SCRIPT (une par ligne du script) suivent directement leur TIKTOK.
 
+Sport :
+- Les lignes EXO suivent directement leur SEANCE, dans l’ordre de la séance.
+- reps = répétitions, OU duree = durée d’une série en secondes (gainage, cardio). charge en kg (facultatif), repos en secondes.
+- Si l’exercice existe dans ma bibliothèque, écris son nom exact. Sinon, précise zone = ${MUSCLES.map((m) => m.id).join(', ')} et materiel = ${EQUIPMENT.map((e) => e.label.toLowerCase()).join(', ')} (rien = poids du corps).
+- programme et jours sont facultatifs : ils rangent la séance dans un programme, sur ces jours de la semaine.
+
 Tickets de caisse (quand je t’envoie la photo ou la capture d’un ticket) :
 - Une ligne TICKET (magasin = Lidl ou Leclerc), puis une ligne ARTICLE par produit, juste en dessous.
 - total = le montant final après les bons de réduction : « Ton Prix Lidl » chez Lidl, « Reste à payer » chez Leclerc (même si une partie est payée avec le bon d’achat de la carte).
@@ -202,13 +246,15 @@ Mes catégories : ${cats.map((c) => c.name).join(', ')}
 Mes projets : ${active.join(', ') || '(aucun)'}
 Mes pièces : ${rooms.map((r) => r.name).join(', ')}
 Mes magasins : Lidl Suisse (CHF), Leclerc France (EUR)
-Mes recettes : ${recipes.map((r) => r.name).join(', ') || '(aucune pour l’instant)'}`;
+Mes recettes : ${recipes.map((r) => r.name).join(', ') || '(aucune pour l’instant)'}
+Mon matériel de sport : ${equipText(prefs.equipment)}
+Mes exercices : ${exercises.map((e) => e.name).sort((a, b) => a.localeCompare(b, 'fr')).join(', ') || '(aucun)'}`;
 }
 
 /* ---------------- 3. Lecture d'un texte venant de Claude ---------------- */
 
-export type ImportKind = 'tache' | 'rdv' | 'idee' | 'projet' | 'menage' | 'courses' | 'categorie' | 'repas' | 'recette' | 'placard' | 'ticket' | 'tiktok';
-type ChildKind = 'ingredient' | 'etape' | 'article' | 'script';
+export type ImportKind = 'tache' | 'rdv' | 'idee' | 'projet' | 'menage' | 'courses' | 'categorie' | 'repas' | 'recette' | 'placard' | 'ticket' | 'tiktok' | 'seance';
+type ChildKind = 'ingredient' | 'etape' | 'article' | 'script' | 'exo';
 
 export interface ImportItem {
   key: string;
@@ -227,10 +273,10 @@ export interface ImportItem {
 
 export const KIND_LABEL: Record<ImportKind, string> = {
   tache: 'Tâche', rdv: 'Rendez-vous', idee: 'Idée', projet: 'Projet', menage: 'Tâche ménagère', courses: 'Courses', categorie: 'Catégorie',
-  repas: 'Repas', recette: 'Recette', placard: 'Placards', ticket: 'Ticket', tiktok: 'TikTok',
+  repas: 'Repas', recette: 'Recette', placard: 'Placards', ticket: 'Ticket', tiktok: 'TikTok', seance: 'Séance de sport',
 };
 
-const CHILD_KINDS: Record<string, ChildKind> = { ingredient: 'ingredient', ingredients: 'ingredient', etape: 'etape', step: 'etape', article: 'article', ligne: 'article', script: 'script' };
+const CHILD_KINDS: Record<string, ChildKind> = { ingredient: 'ingredient', ingredients: 'ingredient', etape: 'etape', step: 'etape', article: 'article', ligne: 'article', script: 'script', exo: 'exo', exercice: 'exo', exercise: 'exo' };
 
 const KINDS: Record<string, ImportKind> = {
   tache: 'tache', taches: 'tache', task: 'tache', todo: 'tache',
@@ -245,6 +291,7 @@ const KINDS: Record<string, ImportKind> = {
   placard: 'placard', placards: 'placard', stock: 'placard', inventaire: 'placard', frigo: 'placard', congelateur: 'placard',
   ticket: 'ticket', receipt: 'ticket',
   tiktok: 'tiktok', video: 'tiktok', contenu: 'tiktok',
+  seance: 'seance', workout: 'seance', entrainement: 'seance',
 };
 
 /** Accepte « 2026-12-08 », « 08.12.2026 », « 8/12/2026 », « aujourd'hui », « demain ». */
@@ -271,7 +318,7 @@ const parseTime = (v?: string) => {
 
 export function parseImport(
   text: string,
-  ctx: { categories: Category[]; projects: Project[]; rooms: Room[]; recipes?: Recipe[]; receipts?: Receipt[] },
+  ctx: { categories: Category[]; projects: Project[]; rooms: Room[]; recipes?: Recipe[]; receipts?: Receipt[]; exercises?: SpExercise[] },
 ): { items: ImportItem[]; ignored: string[] } {
   const items: ImportItem[] = [];
   const ignored: string[] = [];
@@ -283,13 +330,16 @@ export function parseImport(
     const line = raw.trim().replace(/^[-*•>]\s*/, '').replace(/^`+|`+$/g, '').trim();
     if (!line || /^#(myplace|fin)\b/i.test(line) || line.startsWith('```')) continue;
     const parts = line.split('|').map((p) => p.trim());
+    // « EXO: Gainage | … » : le type suivi de deux-points est aussi accepté.
+    const colon = parts[0].match(/^([A-Za-zÀ-ÿ-]+)\s*:\s*(.+)$/);
+    if (colon && (KINDS[normalize(colon[1])] || CHILD_KINDS[normalize(colon[1])])) parts.splice(0, 1, colon[1], colon[2]);
     const head = normalize(parts[0]).replace(/\s+/g, '').replace(/:$/, '');
     const child = CHILD_KINDS[head];
     if (child && parts[1]) {
       const parent = items[items.length - 1];
       const ok =
         parent &&
-        ((child === 'article' && parent.kind === 'ticket') || (child === 'script' && parent.kind === 'tiktok') || ((child === 'ingredient' || child === 'etape') && parent.kind === 'recette'));
+        ((child === 'article' && parent.kind === 'ticket') || (child === 'script' && parent.kind === 'tiktok') || (child === 'exo' && parent.kind === 'seance') || ((child === 'ingredient' || child === 'etape') && parent.kind === 'recette'));
       if (!ok) {
         ignored.push(raw.trim());
         continue;
@@ -418,6 +468,19 @@ export function parseImport(
       it.details.push(`${ni} ingrédient${ni > 1 ? 's' : ''}`, `${ns} étape${ns > 1 ? 's' : ''}`);
     }
     if (it.kind === 'tiktok' && ch.length) it.details.push(`script de ${ch.length} ligne${ch.length > 1 ? 's' : ''}`);
+    if (it.kind === 'seance') {
+      const exos = ch.filter((c) => c.kind === 'exo');
+      it.details.push(`${exos.length} exercice${exos.length > 1 ? 's' : ''}`);
+      const fresh = exos.filter((c) => !findExercise(ctx.exercises ?? [], c.title)).map((c) => c.title);
+      if (fresh.length) it.details.push(`nouveaux dans la bibliothèque : ${fresh.join(', ')}`);
+      if (it.fields.programme) it.details.push(`programme ${it.fields.programme}`);
+      if (it.fields.jours) {
+        const days = toWeekdays(it.fields.jours);
+        if (days.length) it.details.push(days.map((d) => WEEKDAY_NAMES[d - 1]).join(', '));
+        else it.warnings.push(`jours « ${it.fields.jours} » non compris`);
+      }
+      if (!exos.length) it.warnings.push('aucun exercice : la séance sera vide');
+    }
     if (it.kind === 'ticket') {
       const arts = ch.filter((c) => c.kind === 'article');
       const sum = arts.reduce((n, a) => n + (parseMoney(a.fields.prix) ?? 0), 0);
@@ -452,6 +515,39 @@ const toTkStatus = (v?: string): TkStatus => {
   if (s.startsWith('a_mont') || s.startsWith('mont')) return 'a_monter';
   if (s.startsWith('pret')) return 'pret';
   return 'idee';
+};
+const toWeekdays = (v: string): number[] => {
+  const out = new Set<number>();
+  for (const part of normalize(v).split(/[\s,;/]+|\bet\b/)) {
+    const p = part.trim();
+    if (p.length < 2) continue;
+    const i = WEEKDAY_NAMES.findIndex((d) => d.startsWith(p.slice(0, 3)));
+    if (i >= 0) out.add(i + 1);
+  }
+  return [...out].sort();
+};
+const toMuscle = (v?: string): string => {
+  const s = normalize(v ?? '');
+  const m = MUSCLES.find((x) => x.id === s.replace(/\s+/g, '_') || normalize(x.label) === s);
+  if (m) return m.id;
+  if (/fess|glute/.test(s)) return 'fessiers';
+  if (/jamb|cuiss|quadri|ischio|mollet/.test(s)) return 'jambes';
+  if (/dos/.test(s)) return 'dos';
+  if (/pec|poitrine/.test(s)) return 'pectoraux';
+  if (/epaul/.test(s)) return 'epaules';
+  if (/bras|bicep|tricep/.test(s)) return 'bras';
+  if (/abdo|gain|core|sangle/.test(s)) return 'abdos';
+  if (/cardio/.test(s)) return 'cardio';
+  if (/mobil|etir|souplesse|yoga/.test(s)) return 'mobilite';
+  return 'corps_entier';
+};
+const toEquipment = (v?: string): string[] => {
+  const s = normalize(v ?? '');
+  if (!s || /poids du corps|aucun|rien/.test(s)) return [];
+  return EQUIPMENT.filter((e) => {
+    const l = normalize(e.label);
+    return s.includes(l) || s.includes(e.id) || (e.id === 'halteres' && /haltere/.test(s)) || (e.id === 'elastique' && /elastique|bande/.test(s)) || (e.id === 'chaise' && /chaise|marche|step/.test(s));
+  }).map((e) => e.id);
 };
 const yes = (v?: string) => /^(oui|yes|1|true|vrai)$/i.test((v ?? '').trim());
 const toSlot = (v?: string): MealSlot => {
@@ -606,6 +702,41 @@ export async function applyImport(items: ImportItem[]): Promise<number> {
           accountIds: acc ? [acc.id] : accounts.length === 1 ? [accounts[0].id] : [],
           script: (it.children ?? []).filter((c) => c.kind === 'script').map((c) => c.title).join('\n') || undefined,
         }));
+        break;
+      }
+      case 'seance': {
+        const exercises = await db.spExercises.toArray();
+        const prefs = await getSportPrefs();
+        const items = [];
+        for (const c of (it.children ?? []).filter((x) => x.kind === 'exo')) {
+          let ex = findExercise(exercises, c.title);
+          const cf = c.fields;
+          const dur = parseInt(cf.duree ?? '', 10);
+          if (!ex) {
+            ex = blankExercise({ name: c.title.trim(), muscle: toMuscle(cf.zone), equipment: toEquipment(cf.materiel), mode: Number.isFinite(dur) && !cf.reps ? 'time' : 'reps', tips: cf.note });
+            await db.spExercises.add(ex);
+            exercises.push(ex);
+          }
+          const reps = parseInt(cf.reps ?? cf.repetitions ?? '', 10);
+          const weight = parseMoney(cf.charge);
+          const rest = parseInt(cf.repos ?? '', 10);
+          items.push(blankItem(ex, Number.isFinite(rest) ? rest : prefs.restDefault, {
+            sets: Math.max(1, parseInt(cf.series ?? '', 10) || 3),
+            reps: ex.mode === 'reps' ? (Number.isFinite(reps) ? reps : 12) : null,
+            duration: ex.mode === 'time' ? (Number.isFinite(dur) ? dur : 30) : null,
+            weight: weight != null && weight > 0 ? weight : null,
+            note: ex.tips === cf.note ? undefined : cf.note,
+          }));
+        }
+        const w = blankWorkout({ name: it.title, emoji: f.emoji || '💪', items, note: f.note });
+        await db.spWorkouts.add(w);
+        if (f.programme) {
+          const programs = await db.spPrograms.toArray();
+          const days = f.jours ? toWeekdays(f.jours) : [];
+          const found: SpProgram | undefined = programs.find((p) => normalize(p.name) === normalize(f.programme));
+          if (found) await db.spPrograms.put({ ...found, workoutIds: [...found.workoutIds, w.id], days: days.length ? [...new Set([...found.days, ...days])].sort() : found.days, updatedAt: nowIso() });
+          else await db.spPrograms.add(blankProgram({ name: f.programme.trim(), workoutIds: [w.id], days, order: programs.length }));
+        }
         break;
       }
       case 'ticket': {

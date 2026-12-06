@@ -8,6 +8,7 @@ import { jourCourt, suisse, today } from '../../core/dates';
 import type { TkAccount, TkAccountStats, TkContent, TkVideoStats } from '../../core/types';
 import { Chip, Field } from '../../components/Form';
 import { Sheet } from '../../components/Sheet';
+import { LineChart } from '../../components/LineChart';
 import { useToast } from '../../components/Toast';
 import { shiftMonth, thisMonth } from '../budget/logic';
 import { PERIODS, TK_CATEGORIES, catInfo, engagement, fmtNum, fmtPct, fmtWatch, latest, parseNum, periodStart, published, summarize, type Period } from './logic';
@@ -106,7 +107,7 @@ export function StatsTab({ contents, accounts, onOpen }: { contents: TkContent[]
         ) : (
           <p className="hint small">Note de temps en temps ton nombre d’abonnés et les vues du profil pour voir la courbe.</p>
         )}
-        {follows.filter((x) => x.followers != null).length >= 2 && <LineChart points={follows.filter((x) => x.followers != null).map((x) => ({ d: x.date, v: x.followers! }))} />}
+        {follows.filter((x) => x.followers != null).length >= 2 && <LineChart label="Évolution des abonnés" points={follows.filter((x) => x.followers != null).map((x) => ({ d: x.date, v: x.followers! }))} />}
         {follows.length > 0 && (
           <details className="tk-follows">
             <summary className="hint small">Tous les relevés ({follows.length})</summary>
@@ -218,25 +219,6 @@ export function StatsTab({ contents, accounts, onOpen }: { contents: TkContent[]
 function avg(xs: (number | null)[]): number | null {
   const v = xs.filter((x): x is number => x != null);
   return v.length ? Math.round((v.reduce((a, b) => a + b, 0) / v.length) * 10) / 10 : null;
-}
-
-function LineChart({ points }: { points: { d: string; v: number }[] }) {
-  const W = 300, H = 90, P = 6;
-  const min = Math.min(...points.map((p) => p.v));
-  const max = Math.max(...points.map((p) => p.v));
-  const span = max - min || 1;
-  const t0 = parseISO(points[0].d).getTime();
-  const t1 = parseISO(points[points.length - 1].d).getTime();
-  const x = (d: string) => P + ((parseISO(d).getTime() - t0) / (t1 - t0 || 1)) * (W - 2 * P);
-  const y = (v: number) => H - P - ((v - min) / span) * (H - 2 * P);
-  const path = points.map((p, i) => `${i ? 'L' : 'M'}${x(p.d).toFixed(1)},${y(p.v).toFixed(1)}`).join(' ');
-  return (
-    <svg className="tk-line" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Évolution des abonnés">
-      <path d={`${path} L${x(points[points.length - 1].d)},${H} L${x(points[0].d)},${H} Z`} className="tk-area" />
-      <path d={path} className="tk-path" />
-      {points.map((p) => <circle key={p.d} cx={x(p.d)} cy={y(p.v)} r={3} className="tk-pt" />)}
-    </svg>
-  );
 }
 
 function FollowSheet({ stats, accounts, onClose }: { stats: TkAccountStats; accounts: TkAccount[]; onClose: () => void }) {

@@ -552,3 +552,106 @@ export interface TkAccountStats {
   profileViews?: number | null;
   createdAt: string;
 }
+
+/* ---------------- Sport (étape 8) ---------------- */
+
+/** Répétitions (ex. 12 squats) ou durée (ex. 30 s de gainage). */
+export type SpMode = 'reps' | 'time';
+
+export interface SpExercise {
+  id: string;
+  name: string;
+  /** Zone travaillée principale (jambes, dos, abdos…). */
+  muscle: string;
+  /** Matériel nécessaire (vide = poids du corps). */
+  equipment: string[];
+  mode: SpMode;
+  /** Consignes, points d'attention. */
+  tips?: string;
+  /** Photos que j'ajoute (fiche illustrée). */
+  fileIds: string[];
+  favorite?: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Un exercice dans une séance modèle. */
+export interface SpWorkoutItem {
+  id: string;
+  exerciseId: string;
+  sets: number;
+  reps?: number | null;
+  /** Durée d'une série, en secondes. */
+  duration?: number | null;
+  /** Charge en kg. */
+  weight?: number | null;
+  /** Repos entre les séries, en secondes. */
+  rest: number;
+  note?: string;
+}
+
+/** Une séance modèle (ex. « Full body maison »). */
+export interface SpWorkout {
+  id: string;
+  name: string;
+  emoji?: string;
+  items: SpWorkoutItem[];
+  note?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Un programme : des séances qui tournent sur des jours de la semaine. */
+export interface SpProgram {
+  id: string;
+  name: string;
+  color: string;
+  workoutIds: string[];
+  /** Jours prévus (1 = lundi … 7 = dimanche). */
+  days: number[];
+  active: boolean;
+  note?: string;
+  order: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SpSet {
+  reps?: number | null;
+  duration?: number | null;
+  weight?: number | null;
+  done: boolean;
+}
+
+export interface SpSessionItem {
+  id: string;
+  exerciseId: string;
+  /** Nom au moment de la séance (si l'exercice est supprimé plus tard). */
+  name: string;
+  mode: SpMode;
+  rest: number;
+  sets: SpSet[];
+  note?: string;
+}
+
+/** Une séance faite (ou en cours). */
+export interface SpSession {
+  id: string;
+  date: string;
+  status: 'en_cours' | 'faite';
+  name: string;
+  workoutId?: string | null;
+  programId?: string | null;
+  startedAt?: string | null;
+  endedAt?: string | null;
+  /** Durée réelle en minutes. */
+  durationMin?: number | null;
+  items: SpSessionItem[];
+  /** Ressenti de 1 à 5 (facultatif). */
+  feeling?: number | null;
+  /** Résumé de l'adaptation (matériel / temps). */
+  adapted?: string;
+  note?: string;
+  createdAt: string;
+  updatedAt: string;
+}

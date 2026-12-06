@@ -42,7 +42,7 @@ export default function ClaudePage() {
 
 function ExportCard() {
   const toast = useToast();
-  const [o, setO] = useState<SummaryOptions>({ days: 7, taches: true, rdv: true, projets: true, menage: false, idees: false, repas: false, tiktok: false });
+  const [o, setO] = useState<SummaryOptions>({ days: 7, taches: true, rdv: true, projets: true, menage: false, idees: false, repas: false, tiktok: false, sport: false });
   const [text, setText] = useState('');
   const [show, setShow] = useState(false);
   useEffect(() => {
@@ -69,6 +69,7 @@ function ExportCard() {
       <Toggle checked={o.idees} onChange={(idees) => set({ idees })} label="Idées en attente" />
       <Toggle checked={!!o.repas} onChange={(repas) => set({ repas })} label="Repas, placards et recettes" />
       <Toggle checked={!!o.tiktok} onChange={(tiktok) => set({ tiktok })} label="TikTok Nostalgie" />
+      <Toggle checked={!!o.sport} onChange={(sport) => set({ sport })} label="Sport (séances et progrès)" />
       <button className="link-btn" onClick={() => setShow(!show)}>
         {show ? 'Masquer l’aperçu' : 'Voir ce qui sera copié'}
       </button>
@@ -100,10 +101,10 @@ function ImportCard() {
   const [picked, setPicked] = useState<Set<string>>(new Set());
 
   async function read(t = text) {
-    const [categories, projects, rooms, recipes, receipts] = await Promise.all([
-      db.categories.toArray(), db.projects.toArray(), db.rooms.toArray(), db.recipes.toArray(), db.receipts.toArray(),
+    const [categories, projects, rooms, recipes, receipts, exercises] = await Promise.all([
+      db.categories.toArray(), db.projects.toArray(), db.rooms.toArray(), db.recipes.toArray(), db.receipts.toArray(), db.spExercises.toArray(),
     ]);
-    const r = parseImport(t, { categories, projects, rooms, recipes, receipts });
+    const r = parseImport(t, { categories, projects, rooms, recipes, receipts, exercises });
     setParsed(r);
     setPicked(new Set(r.items.filter((i) => !i.skip && !(i.kind === 'categorie' && i.warnings.length) && !(i.kind === 'ticket' && i.warnings.some((w) => w.includes('ne sera pas'))) ).map((i) => i.key)));
   }

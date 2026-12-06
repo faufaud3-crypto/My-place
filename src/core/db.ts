@@ -2,6 +2,7 @@ import Dexie, { type Table } from 'dexie';
 import type {
   CalEvent, Category, Chore, ChoreLog, ChoreSlot, HouseProduct, Idea, Project, ProjectEntry, ProjectLog, Promo, Review, Room, Sale,
   ShoppingItem, Task, BudgetCategory, Transaction, Recurring, SpecialBudget, Food, Recipe, PantryItem, Meal, Receipt, TkAccount, TkContent, TkAccountStats,
+  SpExercise, SpWorkout, SpProgram, SpSession,
 } from './types';
 
 /** Petite table clé → valeur pour les réglages et infos de l'app. */
@@ -50,6 +51,10 @@ export class MyPlaceDB extends Dexie {
   tkAccounts!: Table<TkAccount, string>;
   tkContents!: Table<TkContent, string>;
   tkAccountStats!: Table<TkAccountStats, string>;
+  spExercises!: Table<SpExercise, string>;
+  spWorkouts!: Table<SpWorkout, string>;
+  spPrograms!: Table<SpProgram, string>;
+  spSessions!: Table<SpSession, string>;
 
   constructor() {
     super('my-place');
@@ -116,6 +121,13 @@ export class MyPlaceDB extends Dexie {
       tkContents: 'id, status, date, category, publishedAt',
       tkAccountStats: 'id, accountId, date',
     });
+    // Étape 8 : sport.
+    this.version(9).stores({
+      spExercises: 'id, name, muscle',
+      spWorkouts: 'id, name, updatedAt',
+      spPrograms: 'id, order',
+      spSessions: 'id, date, status, workoutId, programId',
+    });
   }
 }
 
@@ -151,6 +163,11 @@ export async function ensureDefaults(): Promise<void> {
   }
   if ((await db.tkAccounts.count()) === 0) {
     await db.tkAccounts.add({ id: newId(), name: 'Mon compte', color: '#F10393', order: 0, createdAt: nowIso() });
+  }
+  if (!(await db.kv.get('seed.sport.v1'))) {
+    const { seedSport } = await import('../modules/sport/seed');
+    await seedSport();
+    await setKV('seed.sport.v1', true);
   }
   if (!(await db.kv.get('seed.maison.v1'))) {
     const { seedMaison } = await import('../modules/maison/seed');
