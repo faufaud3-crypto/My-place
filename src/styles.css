@@ -706,3 +706,36 @@ body { isolation: isolate; }
 .mini-chip.on { background: var(--primary-soft); color: var(--primary); border-color: transparent; }
 .store-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
 .cheaper { color: var(--primary); font-weight: 600; }
+
+/* ---------- Étape 7 : TikTok ---------- */
+.tk-row { align-items: center; }
+.tk-emoji { margin-right: 2px; }
+.tk-status { color: #fff; border-radius: 6px; padding: 0 6px; font-size: 12px; font-weight: 600; }
+.tk-warn { color: var(--accent); font-weight: 600; }
+.tk-legend { flex-wrap: wrap; gap: 6px 12px; font-size: 12px; margin: -4px 0 8px; }
+.tk-legend i { border-radius: 50%; }
+.tk-col-title { display: flex; align-items: center; gap: 6px; }
+.tk-col-title i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.field-need .input { border-color: var(--accent); }
+.need-hint { color: var(--accent); margin: -6px 4px 10px; }
+.hashtag-count { font-size: 13px; color: var(--accent); margin-top: 4px; font-weight: 600; }
+.hashtag-count.ok { color: var(--primary); }
+.stats-line {
+  display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; width: 100%; text-align: left; font: inherit; font-size: 14px;
+  background: var(--surface-2); border: 0; border-radius: var(--radius-sm); padding: 8px 10px; margin-top: 6px; color: var(--text);
+}
+.tk-follows { margin-top: 6px; }
+.tk-line { width: 100%; height: 90px; display: block; margin-top: 4px; }
+.tk-path { fill: none; stroke: var(--primary); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.tk-area { fill: color-mix(in srgb, var(--primary) 12%, transparent); }
+.tk-pt { fill: var(--surface); stroke: var(--primary); stroke-width: 2; }
+.tk-cat { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; font-size: 15px; }
+.tk-bar { height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; }
+.tk-bar i { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, var(--primary), var(--accent)); }
+.tk-rank { align-items: center; }
+.tk-pos { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--primary-soft); color: var(--primary); font-weight: 700; font-size: 13px; flex: none; }
+.tk-compare { display: grid; place-items: center; width: 36px; height: 36px; flex: none; }
+.tk-table { border-collapse: collapse; font-size: 13px; width: 100%; }
+.tk-table th, .tk-table td { padding: 6px 8px; text-align: left; border-bottom: 1px solid var(--border); vertical-align: top; }
+.tk-table thead th { font-weight: 700; min-width: 90px; }
+.tk-table tbody th { color: var(--text-soft); font-weight: 500; white-space: nowrap; }

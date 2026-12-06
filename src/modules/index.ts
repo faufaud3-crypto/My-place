@@ -16,6 +16,8 @@ import { BUDGET_WIDGETS } from './budget/widgets';
 import { recurringSearch, specialSearch, txSearch } from './budget/search';
 import { REPAS_WIDGETS } from './repas/widgets';
 import { foodSearch, pantrySearch, recipeSearch } from './repas/search';
+import { TIKTOK_WIDGETS } from './tiktok/widgets';
+import { tiktokSearch } from './tiktok/search';
 
 export const MODULES: ModuleDef[] = [
   { id: 'accueil', title: "Aujourd'hui", icon: Sun, path: '/', group: 'Quotidien', page: lazy(() => import('./accueil/AccueilPage')) },
@@ -31,7 +33,10 @@ export const MODULES: ModuleDef[] = [
     id: 'projets', title: 'Projets', icon: FolderHeart, path: '/projets', group: 'Création',
     page: lazy(() => import('./projets/ProjetsPage')), widgets: PROJECT_WIDGETS, search: [projectSearch, entrySearch],
   },
-  { id: 'tiktok', title: 'TikTok Nostalgie', icon: Clapperboard, path: '/tiktok', group: 'Création', plannedStep: 7 },
+  {
+    id: 'tiktok', title: 'TikTok Nostalgie', icon: Clapperboard, path: '/tiktok', group: 'Création',
+    page: lazy(() => import('./tiktok/TikTokPage')), widgets: TIKTOK_WIDGETS, search: [tiktokSearch],
+  },
   {
     id: 'maison', title: 'Maison & Ménage', icon: Home, path: '/maison', group: 'Foyer',
     page: lazy(() => import('./maison/MaisonPage')), widgets: MAISON_WIDGETS, search: [choreSearch, productSearch],

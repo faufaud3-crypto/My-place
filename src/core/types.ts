@@ -490,3 +490,65 @@ export interface Receipt {
   createdAt: string;
   updatedAt: string;
 }
+
+/* ---------------- TikTok Nostalgie (étape 7) ---------------- */
+
+export type TkStatus = 'idee' | 'a_preparer' | 'a_monter' | 'pret' | 'publie';
+
+export interface TkAccount {
+  id: string;
+  name: string;
+  color: string;
+  order: number;
+  createdAt: string;
+}
+
+/** Statistiques d'une vidéo à une date (tous les champs sont facultatifs). */
+export interface TkVideoStats {
+  id: string;
+  date: string;
+  views?: number | null;
+  likes?: number | null;
+  comments?: number | null;
+  shares?: number | null;
+  saves?: number | null;
+  /** Temps de visionnage moyen, en secondes. */
+  avgWatch?: number | null;
+  /** Taux de visionnage complet, en %. */
+  completion?: number | null;
+}
+
+/** Une idée ou un contenu du calendrier éditorial. */
+export interface TkContent {
+  id: string;
+  title: string;
+  category: string;
+  /** Le sujet (ex. « Totally Spies »). */
+  subject?: string;
+  /** Année de diffusion en France (obligatoire pour un dessin animé ou une série). */
+  yearFr?: number | null;
+  accountIds: string[];
+  concept?: string;
+  format?: string;
+  script?: string;
+  /** Description à publier, avec ses hashtags. */
+  description?: string;
+  /** Date prévue. */
+  date?: string | null;
+  status: TkStatus;
+  publishedAt?: string | null;
+  stats: TkVideoStats[];
+  notes?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Suivi du compte à une date. */
+export interface TkAccountStats {
+  id: string;
+  accountId: string;
+  date: string;
+  followers?: number | null;
+  profileViews?: number | null;
+  createdAt: string;
+}

@@ -12,6 +12,8 @@ import {
   placeForRayon, sameReceipt, saveImportedReceipt, storeFromText,
 } from '../repas/logic';
 import { cleanUnit, parseQty, qtyLabel } from '../repas/units';
+import { TK_CATEGORIES, TK_FORMATS, TK_STATUS, blankContent, catInfo, hashtagHint, needsYear } from '../tiktok/logic';
+import type { TkStatus } from '../../core/types';
 
 /* =====================================================================
  * Échange avec Claude par copier-coller. Rien ne quitte le téléphone tout
@@ -28,6 +30,7 @@ export interface SummaryOptions {
   menage: boolean;
   idees: boolean;
   repas?: boolean;
+  tiktok?: boolean;
 }
 
 export async function buildSummary(o: SummaryOptions): Promise<string> {
@@ -120,6 +123,21 @@ export async function buildSummary(o: SummaryOptions): Promise<string> {
       out.push(`Mes recettes : ${[...recipes].sort((a, b) => Number(b.favorite) - Number(a.favorite)).slice(0, 50).map((r) => r.name + (r.favorite ? ' ★' : '')).join(', ')}`);
     out.push('');
   }
+  if (o.tiktok) {
+    const all = await db.tkContents.toArray();
+    const planned = all.filter((c) => c.status !== 'idee' && c.status !== 'publie').sort((a, b) => (a.date ?? '9999').localeCompare(b.date ?? '9999'));
+    out.push('TIKTOK NOSTALGIE');
+    out.push(
+      ...(planned.length
+        ? planned.map((c) => `- ${c.date ? jourCourt(c.date) : 'sans date'} : ${c.title} [${TK_STATUS[c.status].label}, ${catInfo(c.category).label}${c.yearFr ? `, ${c.yearFr}` : ''}]`)
+        : ['- (rien en préparation)']),
+    );
+    const ideas = all.filter((c) => c.status === 'idee');
+    if (ideas.length) out.push(`Idées en réserve : ${ideas.slice(0, 40).map((c) => c.title).join(', ')}`);
+    const pub = all.filter((c) => c.status === 'publie').sort((a, b) => (b.publishedAt ?? '').localeCompare(a.publishedAt ?? '')).slice(0, 10);
+    if (pub.length) out.push(`Dernières vidéos publiées : ${pub.map((c) => c.title).join(', ')}`);
+    out.push('');
+  }
   out.push(`Mes catégories : ${cats.map((c) => c.name).join(', ')}`);
   return out.join('\n').trim();
 }
@@ -129,7 +147,7 @@ export async function buildSummary(o: SummaryOptions): Promise<string> {
 export async function buildInstructions(): Promise<string> {
   const [cats, projects, rooms, recipes] = await Promise.all([db.categories.orderBy('order').toArray(), db.projects.toArray(), db.rooms.orderBy('order').toArray(), db.recipes.toArray()]);
   const active = projects.filter((p) => p.status !== 'archive').map((p) => p.name);
-  return `J’utilise une app d’organisation personnelle appelée My Place. Quand je te demande de m’aider à planifier (tâches, rendez-vous, ménage, idées, projets, repas, recettes, courses) ou de lire un ticket de caisse, termine ta réponse par un bloc à copier que l’app sait lire, en respectant exactement ce format :
+  return `J’utilise une app d’organisation personnelle appelée My Place. Quand je te demande de m’aider à planifier (tâches, rendez-vous, ménage, idées, projets, repas, recettes, courses, vidéos TikTok) ou de lire un ticket de caisse, termine ta réponse par un bloc à copier que l’app sait lire, en respectant exactement ce format :
 
 #MYPLACE
 TACHE | titre | date=2026-12-08 | categorie=Pro | priorite=haute | duree=30 | projet=Nom du projet | repeter=semaine | note=…
@@ -146,6 +164,8 @@ ETAPE | texte de l’étape
 PLACARD | article | quantite=2 | unite=pièce | lieu=frigo | peremption=2026-12-10
 TICKET | Lidl | date=2026-10-23 | total=164.61
 ARTICLE | nom lisible | prix=12.25 | quantite=0.307 | unite=kg | prixunitaire=49.90 | promo=oui | ticket=nom sur le ticket
+TIKTOK | titre | categorie=dessins animés | sujet=Totally Spies | annee=2002 | format=Voix off | statut=idee | date=2026-12-10 | concept=… | description=texte #tag1 #tag2 #tag3 #tag4 #tag5
+SCRIPT | une ligne du script
 #FIN
 
 Règles :
@@ -160,6 +180,13 @@ Règles :
 - Les lignes INGREDIENT et ETAPE suivent directement leur RECETTE. Unités : pièce, g, kg, ml, cl, l, c. à soupe, c. à café, pincée, tranche, gousse, sachet, boîte.
 - lieu (placard) = placard, frigo ou congelateur.
 - N’utilise pas le caractère | à l’intérieur d’un texte.
+
+TikTok Nostalgie (années 2000) :
+- categorie = ${TK_CATEGORIES.map((c) => c.label.toLowerCase()).join(', ')}.
+- Pour un dessin animé ou une série, annee = l’année de diffusion en France (obligatoire).
+- statut = idee, a_preparer, a_monter ou pret. format = ${TK_FORMATS.join(', ')} (ou autre).
+- La description contient exactement 5 hashtags. Ton nostalgique, années 2000.
+- Les lignes SCRIPT (une par ligne du script) suivent directement leur TIKTOK.
 
 Tickets de caisse (quand je t’envoie la photo ou la capture d’un ticket) :
 - Une ligne TICKET (magasin = Lidl ou Leclerc), puis une ligne ARTICLE par produit, juste en dessous.
@@ -180,8 +207,8 @@ Mes recettes : ${recipes.map((r) => r.name).join(', ') || '(aucune pour l’inst
 
 /* ---------------- 3. Lecture d'un texte venant de Claude ---------------- */
 
-export type ImportKind = 'tache' | 'rdv' | 'idee' | 'projet' | 'menage' | 'courses' | 'categorie' | 'repas' | 'recette' | 'placard' | 'ticket';
-type ChildKind = 'ingredient' | 'etape' | 'article';
+export type ImportKind = 'tache' | 'rdv' | 'idee' | 'projet' | 'menage' | 'courses' | 'categorie' | 'repas' | 'recette' | 'placard' | 'ticket' | 'tiktok';
+type ChildKind = 'ingredient' | 'etape' | 'article' | 'script';
 
 export interface ImportItem {
   key: string;
@@ -200,10 +227,10 @@ export interface ImportItem {
 
 export const KIND_LABEL: Record<ImportKind, string> = {
   tache: 'Tâche', rdv: 'Rendez-vous', idee: 'Idée', projet: 'Projet', menage: 'Tâche ménagère', courses: 'Courses', categorie: 'Catégorie',
-  repas: 'Repas', recette: 'Recette', placard: 'Placards', ticket: 'Ticket',
+  repas: 'Repas', recette: 'Recette', placard: 'Placards', ticket: 'Ticket', tiktok: 'TikTok',
 };
 
-const CHILD_KINDS: Record<string, ChildKind> = { ingredient: 'ingredient', ingredients: 'ingredient', etape: 'etape', step: 'etape', article: 'article', ligne: 'article' };
+const CHILD_KINDS: Record<string, ChildKind> = { ingredient: 'ingredient', ingredients: 'ingredient', etape: 'etape', step: 'etape', article: 'article', ligne: 'article', script: 'script' };
 
 const KINDS: Record<string, ImportKind> = {
   tache: 'tache', taches: 'tache', task: 'tache', todo: 'tache',
@@ -217,6 +244,7 @@ const KINDS: Record<string, ImportKind> = {
   recette: 'recette', recipe: 'recette',
   placard: 'placard', placards: 'placard', stock: 'placard', inventaire: 'placard', frigo: 'placard', congelateur: 'placard',
   ticket: 'ticket', receipt: 'ticket',
+  tiktok: 'tiktok', video: 'tiktok', contenu: 'tiktok',
 };
 
 /** Accepte « 2026-12-08 », « 08.12.2026 », « 8/12/2026 », « aujourd'hui », « demain ». */
@@ -259,7 +287,9 @@ export function parseImport(
     const child = CHILD_KINDS[head];
     if (child && parts[1]) {
       const parent = items[items.length - 1];
-      const ok = parent && ((child === 'article' && parent.kind === 'ticket') || (child !== 'article' && parent.kind === 'recette'));
+      const ok =
+        parent &&
+        ((child === 'article' && parent.kind === 'ticket') || (child === 'script' && parent.kind === 'tiktok') || ((child === 'ingredient' || child === 'etape') && parent.kind === 'recette'));
       if (!ok) {
         ignored.push(raw.trim());
         continue;
@@ -275,7 +305,7 @@ export function parseImport(
         }
       }
       // Une étape peut contenir des « | » : on garde tout le texte.
-      const title = child === 'etape' ? parts.slice(1).join(' | ') : parts[1];
+      const title = child === 'etape' || child === 'script' ? parts.slice(1).join(' | ') : parts[1];
       (parent.children ??= []).push({ kind: child, title, fields: cf });
       continue;
     }
@@ -341,6 +371,16 @@ export function parseImport(
       it.warnings.push('une recette porte déjà ce nom : une deuxième sera créée');
       it.skip = true;
     }
+    if (kind === 'tiktok') {
+      const cat = toTkCategory(f.categorie);
+      it.details.push(`${catInfo(cat).emoji} ${catInfo(cat).label}`);
+      if (f.sujet) it.details.push(f.sujet);
+      if (f.annee) it.details.push(f.annee);
+      it.details.push(TK_STATUS[toTkStatus(f.statut)].label);
+      if (f.format) it.details.push(f.format);
+      if (needsYear({ category: cat }) && !parseInt(f.annee ?? '', 10)) it.warnings.push('année de diffusion en France manquante : à compléter dans l’app');
+      if (f.description && !hashtagHint(f.description).ok) it.warnings.push(hashtagHint(f.description).label);
+    }
     if (kind === 'placard') {
       if (f.quantite) it.details.push(qtyLabel(parseQty(f.quantite), f.unite ?? 'pièce'));
       it.details.push(PLACE_LABEL[toPlace(f.lieu, it.title)]);
@@ -377,6 +417,7 @@ export function parseImport(
       const ns = ch.filter((c) => c.kind === 'etape').length;
       it.details.push(`${ni} ingrédient${ni > 1 ? 's' : ''}`, `${ns} étape${ns > 1 ? 's' : ''}`);
     }
+    if (it.kind === 'tiktok' && ch.length) it.details.push(`script de ${ch.length} ligne${ch.length > 1 ? 's' : ''}`);
     if (it.kind === 'ticket') {
       const arts = ch.filter((c) => c.kind === 'article');
       const sum = arts.reduce((n, a) => n + (parseMoney(a.fields.prix) ?? 0), 0);
@@ -391,6 +432,26 @@ const parseMoney = (v?: string) => {
   if (v == null) return null;
   const n = parseFloat(v.replace(/[^\d.,-]/g, '').replace(/’/g, '').replace(',', '.'));
   return Number.isFinite(n) ? n : null;
+};
+const toTkCategory = (v?: string): string => {
+  const s = normalize(v ?? '').replace(/[’'_-]/g, ' ');
+  const found = TK_CATEGORIES.find((c) => normalize(c.label).replace(/[’'_-]/g, ' ') === s || c.id.replace(/_/g, ' ') === s);
+  if (found) return found.id;
+  if (s.includes('dessin') || s.includes('anime')) return 'dessins_animes';
+  if (s.includes('serie')) return 'series';
+  if (s.includes('film')) return 'films';
+  if (s.includes('jouet')) return 'jouets';
+  if (s.includes('jeu')) return 'jeux_video';
+  if (s.includes('quiz')) return 'quiz';
+  if (s.includes('concept')) return 'concepts';
+  return 'souvenirs';
+};
+const toTkStatus = (v?: string): TkStatus => {
+  const s = normalize(v ?? '').replace(/[\s-]/g, '_');
+  if (s.startsWith('a_prep') || s.startsWith('prep')) return 'a_preparer';
+  if (s.startsWith('a_mont') || s.startsWith('mont')) return 'a_monter';
+  if (s.startsWith('pret')) return 'pret';
+  return 'idee';
 };
 const yes = (v?: string) => /^(oui|yes|1|true|vrai)$/i.test((v ?? '').trim());
 const toSlot = (v?: string): MealSlot => {
@@ -532,6 +593,19 @@ export async function applyImport(items: ImportItem[]): Promise<number> {
           name: food?.name ?? it.title, foodId: food?.id ?? null, qty: parseQty(f.quantite), unit: cleanUnit(f.unite || 'pièce'), place: toPlace(f.lieu, it.title),
           expires: f.peremption ? parseDate(f.peremption) : null,
         }]);
+        break;
+      }
+      case 'tiktok': {
+        const accounts = await db.tkAccounts.orderBy('order').toArray();
+        const acc = f.compte ? accounts.find((a) => normalize(a.name).includes(normalize(f.compte))) : undefined;
+        const year = parseInt(f.annee ?? '', 10);
+        const cat = toTkCategory(f.categorie);
+        await db.tkContents.add(blankContent({
+          title: it.title, category: cat, subject: f.sujet, yearFr: Number.isFinite(year) ? year : null, format: f.format, concept: f.concept,
+          description: f.description, status: toTkStatus(f.statut), date: date, notes: f.note,
+          accountIds: acc ? [acc.id] : accounts.length === 1 ? [accounts[0].id] : [],
+          script: (it.children ?? []).filter((c) => c.kind === 'script').map((c) => c.title).join('\n') || undefined,
+        }));
         break;
       }
       case 'ticket': {

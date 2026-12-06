@@ -42,7 +42,7 @@ export default function ClaudePage() {
 
 function ExportCard() {
   const toast = useToast();
-  const [o, setO] = useState<SummaryOptions>({ days: 7, taches: true, rdv: true, projets: true, menage: false, idees: false, repas: false });
+  const [o, setO] = useState<SummaryOptions>({ days: 7, taches: true, rdv: true, projets: true, menage: false, idees: false, repas: false, tiktok: false });
   const [text, setText] = useState('');
   const [show, setShow] = useState(false);
   useEffect(() => {
@@ -68,6 +68,7 @@ function ExportCard() {
       <Toggle checked={o.menage} onChange={(menage) => set({ menage })} label="Ménage prévu" />
       <Toggle checked={o.idees} onChange={(idees) => set({ idees })} label="Idées en attente" />
       <Toggle checked={!!o.repas} onChange={(repas) => set({ repas })} label="Repas, placards et recettes" />
+      <Toggle checked={!!o.tiktok} onChange={(tiktok) => set({ tiktok })} label="TikTok Nostalgie" />
       <button className="link-btn" onClick={() => setShow(!show)}>
         {show ? 'Masquer l’aperçu' : 'Voir ce qui sera copié'}
       </button>

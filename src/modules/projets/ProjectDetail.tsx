@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Archive, BadgeCheck, Check, Pencil, Plus, Settings2, Trash2, X } from 'lucide-react';
+import { Archive, BadgeCheck, Clapperboard, Check, Pencil, Plus, Settings2, Trash2, X } from 'lucide-react';
 import { db, newId, nowIso } from '../../core/db';
 import { dateHeure } from '../../core/format';
 import type { Project, ProjectEntry, ProjectStatus } from '../../core/types';
@@ -130,6 +130,15 @@ function Apercu({ p }: { p: Project }) {
   return (
     <>
       {p.status === 'en_pause' && <ResumeCard project={p} title="Ce projet est en pause" />}
+      {p.name.toLowerCase().includes('tiktok') && (
+        <Link to="/tiktok" className="card card-soft cook-card" style={{ textDecoration: 'none' }}>
+          <Clapperboard size={22} />
+          <div className="grow">
+            <strong>Ouvrir le module TikTok</strong>
+            <div className="hint small">Banque d’idées, calendrier éditorial, scripts, hashtags et statistiques.</div>
+          </div>
+        </Link>
+      )}
       <section className="card">
         {cat && (
           <div className="task-meta" style={{ marginBottom: 6 }}>

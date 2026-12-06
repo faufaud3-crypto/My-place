@@ -1,7 +1,7 @@
 import Dexie, { type Table } from 'dexie';
 import type {
   CalEvent, Category, Chore, ChoreLog, ChoreSlot, HouseProduct, Idea, Project, ProjectEntry, ProjectLog, Promo, Review, Room, Sale,
-  ShoppingItem, Task, BudgetCategory, Transaction, Recurring, SpecialBudget, Food, Recipe, PantryItem, Meal, Receipt,
+  ShoppingItem, Task, BudgetCategory, Transaction, Recurring, SpecialBudget, Food, Recipe, PantryItem, Meal, Receipt, TkAccount, TkContent, TkAccountStats,
 } from './types';
 
 /** Petite table clé → valeur pour les réglages et infos de l'app. */
@@ -47,6 +47,9 @@ export class MyPlaceDB extends Dexie {
   pantry!: Table<PantryItem, string>;
   meals!: Table<Meal, string>;
   receipts!: Table<Receipt, string>;
+  tkAccounts!: Table<TkAccount, string>;
+  tkContents!: Table<TkContent, string>;
+  tkAccountStats!: Table<TkAccountStats, string>;
 
   constructor() {
     super('my-place');
@@ -107,6 +110,12 @@ export class MyPlaceDB extends Dexie {
       receipts: 'id, date, store',
       shopping: 'id, productId, foodId, createdAt',
     });
+    // Étape 7 : TikTok Nostalgie.
+    this.version(8).stores({
+      tkAccounts: 'id, order',
+      tkContents: 'id, status, date, category, publishedAt',
+      tkAccountStats: 'id, accountId, date',
+    });
   }
 }
 
@@ -139,6 +148,9 @@ export async function ensureDefaults(): Promise<void> {
   if ((await db.budgetCategories.count()) === 0) {
     const { seedBudget } = await import('../modules/budget/seed');
     await seedBudget();
+  }
+  if ((await db.tkAccounts.count()) === 0) {
+    await db.tkAccounts.add({ id: newId(), name: 'Mon compte', color: '#F10393', order: 0, createdAt: nowIso() });
   }
   if (!(await db.kv.get('seed.maison.v1'))) {
     const { seedMaison } = await import('../modules/maison/seed');
