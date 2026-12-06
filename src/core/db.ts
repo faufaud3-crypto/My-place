@@ -1,5 +1,8 @@
 import Dexie, { type Table } from 'dexie';
-import type { CalEvent, Category, Idea, Project, ProjectEntry, ProjectLog, Promo, Review, Sale, Task } from './types';
+import type {
+  CalEvent, Category, Chore, ChoreLog, ChoreSlot, HouseProduct, Idea, Project, ProjectEntry, ProjectLog, Promo, Review, Room, Sale,
+  ShoppingItem, Task,
+} from './types';
 
 /** Petite table clé → valeur pour les réglages et infos de l'app. */
 export interface KV {
@@ -29,6 +32,12 @@ export class MyPlaceDB extends Dexie {
   sales!: Table<Sale, string>;
   reviews!: Table<Review, string>;
   promos!: Table<Promo, string>;
+  rooms!: Table<Room, string>;
+  chores!: Table<Chore, string>;
+  choreLogs!: Table<ChoreLog, string>;
+  choreSlots!: Table<ChoreSlot, string>;
+  products!: Table<HouseProduct, string>;
+  shopping!: Table<ShoppingItem, string>;
 
   constructor() {
     super('my-place');
@@ -53,6 +62,15 @@ export class MyPlaceDB extends Dexie {
       reviews: 'id, projectId, date',
       promos: 'id, projectId, date',
     });
+    // Étape 3 : maison & ménage, produits, liste de courses.
+    this.version(4).stores({
+      rooms: 'id, order',
+      chores: 'id, roomId, nextDue, assignee',
+      choreLogs: 'id, choreId, date',
+      choreSlots: 'id, choreId, date',
+      products: 'id, category',
+      shopping: 'id, productId, createdAt',
+    });
   }
 }
 
@@ -74,6 +92,11 @@ export async function ensureDefaults(): Promise<void> {
     const { seedProjects } = await import('../modules/projets/seed');
     await seedProjects();
     await setKV('seed.projects.v1', true);
+  }
+  if (!(await db.kv.get('seed.maison.v1'))) {
+    const { seedMaison } = await import('../modules/maison/seed');
+    await seedMaison();
+    await setKV('seed.maison.v1', true);
   }
 }
 

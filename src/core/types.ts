@@ -176,3 +176,98 @@ export interface Promo {
   currency?: string;
   result?: string;
 }
+
+/* ---------------- Maison & Ménage (étape 3) ---------------- */
+
+export interface Room {
+  id: string;
+  name: string;
+  emoji?: string;
+  order: number;
+}
+
+/** Une personne du foyer (elle n'a pas besoin de l'app). */
+export interface Person {
+  id: string;
+  name: string;
+  color: string;
+}
+
+/** Responsable d'une tâche : une personne, « ensemble », ou personne en particulier. */
+export type Assignee = string | 'ensemble' | null;
+
+export type ChoreFreqKind = 'jour' | 'xsemaine' | 'semaine' | '2semaines' | 'mois' | '3mois' | 'an' | 'besoin' | 'perso';
+
+export interface ChoreFreq {
+  kind: ChoreFreqKind;
+  /** « plusieurs fois par semaine » : combien de fois. */
+  times?: number;
+  /** « personnalisée » : tous les N jours / semaines / mois. */
+  n?: number;
+  unit?: 'jour' | 'semaine' | 'mois';
+}
+
+export interface Chore {
+  id: string;
+  name: string;
+  roomId: string | null;
+  freq: ChoreFreq;
+  estimatedMin: number | null;
+  assignee: Assignee;
+  /** Dernière réalisation 'yyyy-MM-dd'. */
+  lastDone: string | null;
+  /** Prochaine échéance (modifiable librement). */
+  nextDue: string | null;
+  priority: Priority | null;
+  subtasks: Subtask[];
+  notes?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ChoreLog {
+  id: string;
+  choreId: string;
+  /** Nom copié au moment de la réalisation (si la tâche est supprimée ensuite). */
+  name: string;
+  roomId: string | null;
+  date: string;
+  by: Assignee;
+  minutes: number | null;
+}
+
+/** Une tâche placée sur un jour du planning. */
+export interface ChoreSlot {
+  id: string;
+  choreId: string;
+  date: string;
+  doneAt: string | null;
+  /** Entrée d'historique créée en cochant ce créneau. */
+  logId?: string | null;
+}
+
+export interface HouseProduct {
+  id: string;
+  name: string;
+  category: string;
+  quantity: number;
+  unit?: string;
+  /** Seuil de réapprovisionnement : à ce niveau ou en dessous, « bientôt vide ». */
+  threshold: number;
+  location: string;
+  notes?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Liste de courses (simple pour l'instant, enrichie à l'étape « Repas & Courses »). */
+export interface ShoppingItem {
+  id: string;
+  name: string;
+  quantity?: string;
+  done: boolean;
+  /** D'où vient l'article (ex. « menage » pour un produit ménager). */
+  source?: string;
+  productId?: string | null;
+  createdAt: string;
+}

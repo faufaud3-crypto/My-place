@@ -463,3 +463,40 @@ input[type='date'].input, input[type='time'].input { min-width: 0; display: bloc
 .stars { display: flex; gap: 6px; }
 .stars button { background: none; border: 0; font-size: 32px; color: var(--border); padding: 0 2px; line-height: 1; }
 .stars button.on { color: #e8a93b; }
+
+/* ================= Étape 3 : maison & ménage ================= */
+.cap::first-letter { text-transform: uppercase; }
+.tag-soft { background: color-mix(in srgb, var(--accent) 22%, var(--surface)); color: var(--text); font-weight: 600; }
+.task.is-done-soft .task-title { color: var(--text-soft); }
+.plan-summary strong { font-size: 18px; }
+.add-line {
+  display: inline-flex; align-items: center; gap: 4px; background: none; border: 0; color: var(--primary);
+  font-weight: 600; font-size: 14px; padding: 8px 6px; min-height: 36px;
+}
+.week-day-head .hint { display: inline-flex; align-items: center; gap: 4px; font-weight: 500; }
+.proposal-day { padding: 10px 2px; border-bottom: 1px solid var(--border); }
+.proposal-day .hint { margin-top: 2px; }
+.section-row { margin: 24px 4px 8px 0; }
+.section-row .section-title { margin: 0 0 0 4px; }
+.section-row .link-btn { display: inline-flex; padding: 4px 8px; }
+.checkbox { width: 22px; height: 22px; accent-color: var(--primary); flex: none; margin: 0; }
+.product { cursor: pointer; gap: 10px; padding-right: 10px; }
+.stepper { display: flex; align-items: center; background: var(--surface-2); border-radius: 999px; flex: none; }
+.stepper button { width: 34px; height: 34px; border: 0; background: none; color: var(--primary); display: grid; place-items: center; border-radius: 50%; }
+.stepper button:active { background: var(--primary-soft); }
+.stepper span { min-width: 26px; text-align: center; font-weight: 700; font-size: 15px; }
+.stepper small { font-weight: 500; color: var(--text-soft); font-size: 11px; }
+.cart-btn { width: 40px; height: 40px; }
+.cart-btn.on { background: var(--primary); color: var(--on-primary); }
+.badge-btn { position: relative; }
+.badge {
+  position: absolute; top: -2px; right: -2px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px;
+  background: var(--primary); color: var(--on-primary); font-size: 11px; font-weight: 700; display: grid; place-items: center;
+}
+.who-stats { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.who-stat { display: flex; align-items: center; gap: 10px; }
+.low-line {
+  display: flex; align-items: center; gap: 8px; margin-top: 10px; padding: 10px 12px; border-radius: var(--radius-sm);
+  background: var(--primary-soft); color: var(--primary); font-weight: 600; font-size: 14px; text-decoration: none;
+}
+.chips.days .chip { min-width: 46px; justify-content: center; padding: 0 10px; }

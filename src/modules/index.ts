@@ -10,6 +10,8 @@ import { eventSearch, taskSearch } from './taches/search';
 import { ideaSearch } from './idees/search';
 import { PROJECT_WIDGETS } from './projets/widgets';
 import { entrySearch, projectSearch } from './projets/search';
+import { MAISON_WIDGETS } from './maison/widgets';
+import { choreSearch, productSearch } from './maison/search';
 
 export const MODULES: ModuleDef[] = [
   { id: 'accueil', title: "Aujourd'hui", icon: Sun, path: '/', group: 'Quotidien', page: lazy(() => import('./accueil/AccueilPage')) },
@@ -26,7 +28,10 @@ export const MODULES: ModuleDef[] = [
     page: lazy(() => import('./projets/ProjetsPage')), widgets: PROJECT_WIDGETS, search: [projectSearch, entrySearch],
   },
   { id: 'tiktok', title: 'TikTok Nostalgie', icon: Clapperboard, path: '/tiktok', group: 'Création', plannedStep: 7 },
-  { id: 'maison', title: 'Maison & Ménage', icon: Home, path: '/maison', group: 'Foyer', plannedStep: 3 },
+  {
+    id: 'maison', title: 'Maison & Ménage', icon: Home, path: '/maison', group: 'Foyer',
+    page: lazy(() => import('./maison/MaisonPage')), widgets: MAISON_WIDGETS, search: [choreSearch, productSearch],
+  },
   { id: 'budget', title: 'Budget', icon: Wallet, path: '/budget', group: 'Foyer', plannedStep: 4 },
   { id: 'repas', title: 'Repas & Courses', icon: UtensilsCrossed, path: '/repas', group: 'Foyer', plannedStep: 6 },
   { id: 'admin', title: 'Administratif', icon: FileText, path: '/administratif', group: 'Foyer', plannedStep: 9 },
