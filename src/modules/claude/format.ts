@@ -1,11 +1,17 @@
 import { db, newId, nowIso } from '../../core/db';
 import { iso, jourCourt, jourLong, occurrencesBetween, shift, today } from '../../core/dates';
 import { normalize } from '../../core/modules';
-import type { Category, ChoreFreq, Priority, Project, ProjectStatus, Recurrence, Room } from '../../core/types';
+import type { Category, ChoreFreq, MealSlot, PantryPlace, Priority, Project, ProjectStatus, Receipt, ReceiptLine, Recipe, Recurrence, Room } from '../../core/types';
 import { blankEvent, blankTask, eventsBetween, formatMinutes, isOpen } from '../taches/logic';
 import { blankProject, section, STATUS } from '../projets/logic';
 import { blankChore, freqLabel } from '../maison/logic';
 import { addToShopping } from '../courses/logic';
+import { money } from '../budget/logic';
+import {
+  PLACE_LABEL, SLOT_LABEL, STORES, addLinesToShopping, addToPantry, blankIngredient, blankMeal, blankRecipe, expiryLabel, findFood, getRepasPrefs, guessRayon,
+  placeForRayon, sameReceipt, saveImportedReceipt, storeFromText,
+} from '../repas/logic';
+import { cleanUnit, parseQty, qtyLabel } from '../repas/units';
 
 /* =====================================================================
  * Échange avec Claude par copier-coller. Rien ne quitte le téléphone tout
@@ -21,6 +27,7 @@ export interface SummaryOptions {
   projets: boolean;
   menage: boolean;
   idees: boolean;
+  repas?: boolean;
 }
 
 export async function buildSummary(o: SummaryOptions): Promise<string> {
@@ -91,6 +98,28 @@ export async function buildSummary(o: SummaryOptions): Promise<string> {
     out.push(...(ideas.length ? ideas.map((i) => `- ${i.text.split('\n')[0]}`) : ['- (aucune)']));
     out.push('');
   }
+  if (o.repas) {
+    const [meals, recipes, pantry] = await Promise.all([db.meals.where('date').between(t0, end, true, true).toArray(), db.recipes.toArray(), db.pantry.toArray()]);
+    const byId = new Map(recipes.map((r) => [r.id, r]));
+    const order: Record<MealSlot, number> = { matin: 0, midi: 1, soir: 2 };
+    out.push('REPAS PRÉVUS');
+    out.push(
+      ...(meals.length
+        ? meals
+            .sort((a, b) => a.date.localeCompare(b.date) || order[a.slot] - order[b.slot])
+            .map((m) => `- ${jourCourt(m.date)} ${SLOT_LABEL[m.slot].toLowerCase()} : ${(m.recipeId && byId.get(m.recipeId)?.name) || m.title} (${m.servings} pers.)`)
+        : ['- (aucun)']),
+    );
+    const soon = pantry.filter((p) => expiryLabel(p, t0));
+    if (soon.length) out.push(`À consommer bientôt : ${soon.map((p) => `${p.name} (${expiryLabel(p, t0)!.toLowerCase()})`).join(', ')}`);
+    const frozen = pantry.filter((p) => p.recipeId);
+    if (frozen.length) out.push(`Plats maison au congélateur : ${frozen.map((p) => `${p.name} (${qtyLabel(p.qty, p.unit)})`).join(', ')}`);
+    const stock = pantry.filter((p) => !p.recipeId).map((p) => p.name);
+    if (stock.length) out.push(`Dans mes placards : ${stock.slice(0, 60).join(', ')}`);
+    if (recipes.length)
+      out.push(`Mes recettes : ${[...recipes].sort((a, b) => Number(b.favorite) - Number(a.favorite)).slice(0, 50).map((r) => r.name + (r.favorite ? ' ★' : '')).join(', ')}`);
+    out.push('');
+  }
   out.push(`Mes catégories : ${cats.map((c) => c.name).join(', ')}`);
   return out.join('\n').trim();
 }
@@ -98,9 +127,9 @@ export async function buildSummary(o: SummaryOptions): Promise<string> {
 /* ---------------- 2. Texte à garder dans Claude ---------------- */
 
 export async function buildInstructions(): Promise<string> {
-  const [cats, projects, rooms] = await Promise.all([db.categories.orderBy('order').toArray(), db.projects.toArray(), db.rooms.orderBy('order').toArray()]);
+  const [cats, projects, rooms, recipes] = await Promise.all([db.categories.orderBy('order').toArray(), db.projects.toArray(), db.rooms.orderBy('order').toArray(), db.recipes.toArray()]);
   const active = projects.filter((p) => p.status !== 'archive').map((p) => p.name);
-  return `J’utilise une app d’organisation personnelle appelée My Place. Quand je te demande de m’aider à planifier (tâches, rendez-vous, ménage, idées, projets, courses), termine ta réponse par un bloc à copier que l’app sait lire, en respectant exactement ce format :
+  return `J’utilise une app d’organisation personnelle appelée My Place. Quand je te demande de m’aider à planifier (tâches, rendez-vous, ménage, idées, projets, repas, recettes, courses) ou de lire un ticket de caisse, termine ta réponse par un bloc à copier que l’app sait lire, en respectant exactement ce format :
 
 #MYPLACE
 TACHE | titre | date=2026-12-08 | categorie=Pro | priorite=haute | duree=30 | projet=Nom du projet | repeter=semaine | note=…
@@ -108,8 +137,15 @@ RDV | titre | date=2026-12-09 | debut=14:00 | fin=15:00 | lieu=… | categorie=P
 IDEE | texte de l’idée
 PROJET | nom | statut=a_commencer | description=… | prochaine=prochaine action
 MENAGE | nom | piece=Cuisine | frequence=semaine | duree=15 | qui=moi
-COURSES | article | quantite=2
+COURSES | article | quantite=2 | unite=kg
 CATEGORIE | nom
+REPAS | nom de la recette ou du repas | date=2026-12-08 | moment=soir | personnes=2
+RECETTE | nom | personnes=4 | preparation=20 | cuisson=40 | etiquettes=Rapide, Batch cooking | congelable=oui
+INGREDIENT | nom | quantite=250 | unite=g
+ETAPE | texte de l’étape
+PLACARD | article | quantite=2 | unite=pièce | lieu=frigo | peremption=2026-12-10
+TICKET | Lidl | date=2026-10-23 | total=164.61
+ARTICLE | nom lisible | prix=12.25 | quantite=0.307 | unite=kg | prixunitaire=49.90 | promo=oui | ticket=nom sur le ticket
 #FIN
 
 Règles :
@@ -120,17 +156,32 @@ Règles :
 - statut (projet) = idee, a_commencer, en_cours ou en_pause.
 - frequence (ménage) = jour, 2xsemaine, 3xsemaine, semaine, 2semaines, mois, 3mois, an ou besoin.
 - qui (ménage) = moi, compagnon ou ensemble.
+- moment (repas) = matin, midi ou soir. Si le repas correspond à une de mes recettes, écris son nom exact.
+- Les lignes INGREDIENT et ETAPE suivent directement leur RECETTE. Unités : pièce, g, kg, ml, cl, l, c. à soupe, c. à café, pincée, tranche, gousse, sachet, boîte.
+- lieu (placard) = placard, frigo ou congelateur.
 - N’utilise pas le caractère | à l’intérieur d’un texte.
+
+Tickets de caisse (quand je t’envoie la photo ou la capture d’un ticket) :
+- Une ligne TICKET (magasin = Lidl ou Leclerc), puis une ligne ARTICLE par produit, juste en dessous.
+- total = le montant final après les bons de réduction : « Ton Prix Lidl » chez Lidl, « Reste à payer » chez Leclerc (même si une partie est payée avec le bon d’achat de la carte).
+- prix = ce qui est payé pour la ligne, après rabais. Une ligne « 4 x 4.55 » : quantite=4, prixunitaire=4.55, prix=18.20.
+- Produit au poids (« 0.532 kg x 4.49 CHF/kg ») : quantite=0.532, unite=kg, prixunitaire=4.49.
+- Un rabais ou une promo : intègre-le dans le prix de l’article et ajoute promo=oui.
+- Donne un nom lisible en français (« ECO+LAIT 1/2 ECREME BRICK 6X1L » → « Lait demi-écrémé 6 × 1 L ») et garde le nom d’origine dans ticket=.
+- Ignore les lignes de TVA, de bons et de paiement. Pour un ticket, réponds seulement avec le bloc, sans commentaire.
 - Ton doux, jamais culpabilisant ; une journée chargée peut être allégée.
 
 Mes catégories : ${cats.map((c) => c.name).join(', ')}
 Mes projets : ${active.join(', ') || '(aucun)'}
-Mes pièces : ${rooms.map((r) => r.name).join(', ')}`;
+Mes pièces : ${rooms.map((r) => r.name).join(', ')}
+Mes magasins : Lidl Suisse (CHF), Leclerc France (EUR)
+Mes recettes : ${recipes.map((r) => r.name).join(', ') || '(aucune pour l’instant)'}`;
 }
 
 /* ---------------- 3. Lecture d'un texte venant de Claude ---------------- */
 
-export type ImportKind = 'tache' | 'rdv' | 'idee' | 'projet' | 'menage' | 'courses' | 'categorie';
+export type ImportKind = 'tache' | 'rdv' | 'idee' | 'projet' | 'menage' | 'courses' | 'categorie' | 'repas' | 'recette' | 'placard' | 'ticket';
+type ChildKind = 'ingredient' | 'etape' | 'article';
 
 export interface ImportItem {
   key: string;
@@ -141,11 +192,18 @@ export interface ImportItem {
   details: string[];
   /** Remarques douces (catégorie inconnue, date non comprise…). */
   warnings: string[];
+  /** Lignes rattachées (ingrédients et étapes d'une recette, articles d'un ticket). */
+  children?: { kind: ChildKind; title: string; fields: Record<string, string> }[];
+  /** Décoché par défaut (ex. ticket déjà enregistré). */
+  skip?: boolean;
 }
 
 export const KIND_LABEL: Record<ImportKind, string> = {
   tache: 'Tâche', rdv: 'Rendez-vous', idee: 'Idée', projet: 'Projet', menage: 'Tâche ménagère', courses: 'Courses', categorie: 'Catégorie',
+  repas: 'Repas', recette: 'Recette', placard: 'Placards', ticket: 'Ticket',
 };
+
+const CHILD_KINDS: Record<string, ChildKind> = { ingredient: 'ingredient', ingredients: 'ingredient', etape: 'etape', step: 'etape', article: 'article', ligne: 'article' };
 
 const KINDS: Record<string, ImportKind> = {
   tache: 'tache', taches: 'tache', task: 'tache', todo: 'tache',
@@ -155,6 +213,10 @@ const KINDS: Record<string, ImportKind> = {
   menage: 'menage', chore: 'menage',
   courses: 'courses', course: 'courses', achat: 'courses',
   categorie: 'categorie', category: 'categorie',
+  repas: 'repas', meal: 'repas', menu: 'repas',
+  recette: 'recette', recipe: 'recette',
+  placard: 'placard', placards: 'placard', stock: 'placard', inventaire: 'placard', frigo: 'placard', congelateur: 'placard',
+  ticket: 'ticket', receipt: 'ticket',
 };
 
 /** Accepte « 2026-12-08 », « 08.12.2026 », « 8/12/2026 », « aujourd'hui », « demain ». */
@@ -179,7 +241,10 @@ const parseTime = (v?: string) => {
   return m ? `${m[1].padStart(2, '0')}:${m[2] ?? '00'}` : null;
 };
 
-export function parseImport(text: string, ctx: { categories: Category[]; projects: Project[]; rooms: Room[] }): { items: ImportItem[]; ignored: string[] } {
+export function parseImport(
+  text: string,
+  ctx: { categories: Category[]; projects: Project[]; rooms: Room[]; recipes?: Recipe[]; receipts?: Receipt[] },
+): { items: ImportItem[]; ignored: string[] } {
   const items: ImportItem[] = [];
   const ignored: string[] = [];
   const findCat = (n: string) => ctx.categories.find((c) => normalize(c.name) === normalize(n));
@@ -190,7 +255,31 @@ export function parseImport(text: string, ctx: { categories: Category[]; project
     const line = raw.trim().replace(/^[-*•>]\s*/, '').replace(/^`+|`+$/g, '').trim();
     if (!line || /^#(myplace|fin)\b/i.test(line) || line.startsWith('```')) continue;
     const parts = line.split('|').map((p) => p.trim());
-    const kind = KINDS[normalize(parts[0]).replace(/\s+/g, '').replace(/:$/, '')];
+    const head = normalize(parts[0]).replace(/\s+/g, '').replace(/:$/, '');
+    const child = CHILD_KINDS[head];
+    if (child && parts[1]) {
+      const parent = items[items.length - 1];
+      const ok = parent && ((child === 'article' && parent.kind === 'ticket') || (child !== 'article' && parent.kind === 'recette'));
+      if (!ok) {
+        ignored.push(raw.trim());
+        continue;
+      }
+      const cf: Record<string, string> = {};
+      for (const p of parts.slice(2)) {
+        const i = p.indexOf('=');
+        if (i > 0) cf[normalize(p.slice(0, i).trim())] = p.slice(i + 1).trim();
+        else if (child === 'ingredient' && p) {
+          // « INGREDIENT | farine | 200 | g » (sans « = »)
+          if (cf.quantite === undefined && parseQty(p) != null) cf.quantite = p;
+          else if (cf.unite === undefined) cf.unite = p;
+        }
+      }
+      // Une étape peut contenir des « | » : on garde tout le texte.
+      const title = child === 'etape' ? parts.slice(1).join(' | ') : parts[1];
+      (parent.children ??= []).push({ kind: child, title, fields: cf });
+      continue;
+    }
+    const kind = KINDS[head];
     if (!kind || parts.length < 2 || !parts[1]) {
       if (line.includes('|') || /^[A-ZÉÈ]{3,}\b/.test(line)) ignored.push(raw.trim());
       continue;
@@ -214,7 +303,7 @@ export function parseImport(text: string, ctx: { categories: Category[]; project
       else it.details.push('toute la journée');
       if (f.lieu) it.details.push(f.lieu);
     }
-    if (f.categorie && kind !== 'menage' && kind !== 'courses') {
+    if (f.categorie && ['tache', 'rdv', 'projet', 'categorie'].includes(kind)) {
       if (findCat(f.categorie)) it.details.push(findCat(f.categorie)!.name);
       else {
         it.details.push(`${f.categorie} (nouvelle catégorie)`);
@@ -239,12 +328,84 @@ export function parseImport(text: string, ctx: { categories: Category[]; project
       }
       if (f.qui) it.details.push(f.qui);
     }
-    if (kind === 'courses' && f.quantite) it.details.push(`× ${f.quantite}`);
+    if (kind === 'courses' && f.quantite) it.details.push(f.unite ? qtyLabel(parseQty(f.quantite), f.unite) : `× ${f.quantite}`);
+    if (kind === 'repas') {
+      it.details.push(SLOT_LABEL[toSlot(f.moment)]);
+      if (f.personnes) it.details.push(`${f.personnes} pers.`);
+      const r = ctx.recipes?.find((x) => normalize(x.name) === normalize(it.title));
+      const inBlock = items.some((x) => x.kind === 'recette' && normalize(x.title) === normalize(it.title));
+      it.details.push(r ? `recette ${r.name}` : inBlock ? 'avec la nouvelle recette' : 'repas libre (pas de recette à ce nom)');
+      if (!f.date) it.warnings.push('pas de date : aujourd’hui');
+    }
+    if (kind === 'recette' && ctx.recipes?.some((x) => normalize(x.name) === normalize(it.title))) {
+      it.warnings.push('une recette porte déjà ce nom : une deuxième sera créée');
+      it.skip = true;
+    }
+    if (kind === 'placard') {
+      if (f.quantite) it.details.push(qtyLabel(parseQty(f.quantite), f.unite ?? 'pièce'));
+      it.details.push(PLACE_LABEL[toPlace(f.lieu, it.title)]);
+      if (f.peremption) {
+        const d = parseDate(f.peremption);
+        if (d) it.details.push(`avant le ${jourCourt(d)}`);
+        else it.warnings.push(`date « ${f.peremption} » non comprise`);
+      }
+    }
+    if (kind === 'ticket') {
+      const store = storeFromText(it.title);
+      const total = parseMoney(f.total);
+      if (!store) it.warnings.push('magasin non reconnu (Lidl ou Leclerc) : ce ticket ne sera pas ajouté');
+      if (total == null) it.warnings.push('total manquant : ce ticket ne sera pas ajouté');
+      if (store && total != null) {
+        it.details.push(money(total, STORES[store].currency));
+        const d = f.date ? parseDate(f.date) : null;
+        if (ctx.receipts && sameReceipt(ctx.receipts, store, d ?? today(), total)) {
+          it.warnings.push('un ticket identique est déjà enregistré');
+          it.skip = true;
+        }
+      }
+      if (!f.date) it.warnings.push('pas de date : aujourd’hui');
+    }
+
     if (kind === 'categorie' && findCat(it.title)) it.warnings.push('existe déjà');
     items.push(it);
   }
+  for (const it of items) {
+    const ch = it.children ?? [];
+    if (it.kind === 'recette') {
+      if (it.fields.personnes) it.details.push(`${it.fields.personnes} pers.`);
+      const ni = ch.filter((c) => c.kind === 'ingredient').length;
+      const ns = ch.filter((c) => c.kind === 'etape').length;
+      it.details.push(`${ni} ingrédient${ni > 1 ? 's' : ''}`, `${ns} étape${ns > 1 ? 's' : ''}`);
+    }
+    if (it.kind === 'ticket') {
+      const arts = ch.filter((c) => c.kind === 'article');
+      const sum = arts.reduce((n, a) => n + (parseMoney(a.fields.prix) ?? 0), 0);
+      it.details.push(`${arts.length} article${arts.length > 1 ? 's' : ''}${arts.length ? ` (somme ${sum.toFixed(2)})` : ''}`);
+      if (arts.some((a) => /^(oui|yes|1|true)$/i.test(a.fields.promo ?? ''))) it.details.push('promos repérées');
+    }
+  }
   return { items, ignored };
 }
+
+const parseMoney = (v?: string) => {
+  if (v == null) return null;
+  const n = parseFloat(v.replace(/[^\d.,-]/g, '').replace(/’/g, '').replace(',', '.'));
+  return Number.isFinite(n) ? n : null;
+};
+const yes = (v?: string) => /^(oui|yes|1|true|vrai)$/i.test((v ?? '').trim());
+const toSlot = (v?: string): MealSlot => {
+  const s = normalize(v ?? '');
+  if (s.startsWith('mat') || s.includes('petit')) return 'matin';
+  if (s.startsWith('mid') || s.includes('dejeuner')) return 'midi';
+  return 'soir';
+};
+const toPlace = (v: string | undefined, name: string): PantryPlace => {
+  const s = normalize(v ?? '');
+  if (s.startsWith('frigo') || s.startsWith('refri')) return 'frigo';
+  if (s.startsWith('congel') || s.startsWith('surgel')) return 'congelateur';
+  if (s.startsWith('placard') || s.startsWith('cellier') || s.startsWith('epicerie')) return 'placard';
+  return placeForRayon(guessRayon(name));
+};
 
 function toStatus(v?: string): ProjectStatus {
   const s = normalize(v ?? '').replace(/[\s-]/g, '_');
@@ -325,13 +486,80 @@ export async function applyImport(items: ImportItem[]): Promise<number> {
         await db.chores.add(blankChore({ name: it.title, roomId: room?.id ?? null, freq: toFreq(f.frequence), estimatedMin: Number(f.duree) || 15, assignee, nextDue: date ?? today() }));
         break;
       }
-      case 'courses':
-        if (!(await addToShopping(it.title, { quantity: f.quantite, source: 'claude' }))) continue;
+      case 'courses': {
+        const qty = parseQty(f.quantite);
+        if (qty != null) {
+          const foods = await db.foods.toArray();
+          const food = findFood(foods, it.title);
+          await addLinesToShopping([{ name: food?.name ?? it.title, qty, unit: cleanUnit(f.unite || 'pièce'), foodId: food?.id ?? null, rayon: food?.rayon, source: 'claude' }]);
+        } else if (!(await addToShopping(it.title, { source: 'claude', rayon: guessRayon(it.title) }))) continue;
         break;
+      }
       case 'categorie':
         if (cats.some((c) => normalize(c.name) === normalize(it.title))) continue;
         await catId(it.title);
         break;
+      case 'repas': {
+        const recipes = await db.recipes.toArray();
+        const r = recipes.find((x) => normalize(x.name) === normalize(it.title));
+        const prefs = await getRepasPrefs();
+        await db.meals.add(blankMeal({ date: date ?? today(), slot: toSlot(f.moment), recipeId: r?.id ?? null, title: r?.name ?? it.title, servings: Number(f.personnes) || prefs.people, note: f.note }));
+        break;
+      }
+      case 'recette': {
+        const foods = await db.foods.toArray();
+        const ch = it.children ?? [];
+        await db.recipes.add(blankRecipe({
+          name: it.title,
+          servings: Number(f.personnes) || 2,
+          prepMin: Number(f.preparation) || null,
+          cookMin: Number(f.cuisson) || null,
+          tags: (f.etiquettes ?? '').split(',').map((t) => t.trim()).filter(Boolean),
+          freezes: yes(f.congelable),
+          notes: f.note,
+          emoji: f.emoji || '🍲',
+          ingredients: ch
+            .filter((c) => c.kind === 'ingredient')
+            .map((c) => blankIngredient({ name: c.title, qty: parseQty(c.fields.quantite), unit: cleanUnit(c.fields.unite || 'pièce'), optional: yes(c.fields.facultatif), foodId: findFood(foods, c.title)?.id ?? null })),
+          steps: ch.filter((c) => c.kind === 'etape').map((c) => c.title).join('\n'),
+        }));
+        break;
+      }
+      case 'placard': {
+        const foods = await db.foods.toArray();
+        const food = findFood(foods, it.title);
+        await addToPantry([{
+          name: food?.name ?? it.title, foodId: food?.id ?? null, qty: parseQty(f.quantite), unit: cleanUnit(f.unite || 'pièce'), place: toPlace(f.lieu, it.title),
+          expires: f.peremption ? parseDate(f.peremption) : null,
+        }]);
+        break;
+      }
+      case 'ticket': {
+        const store = storeFromText(it.title);
+        const total = parseMoney(f.total);
+        if (!store || total == null) continue;
+        const foods = await db.foods.toArray();
+        const lines: (ReceiptLine & { ticketName?: string })[] = (it.children ?? [])
+          .filter((c) => c.kind === 'article')
+          .map((c) => {
+            const unit = cleanUnit(c.fields.unite || 'pièce');
+            const per = unit === 'kg' ? 'kg' : unit === 'l' ? 'l' : 'unite';
+            const qty = parseQty(c.fields.quantite);
+            const price = parseMoney(c.fields.prix);
+            const unitPrice = parseMoney(c.fields.prixunitaire) ?? (price != null ? (per === 'unite' && qty ? Math.round((price / qty) * 100) / 100 : per !== 'unite' && qty ? Math.round((price / qty) * 100) / 100 : price) : null);
+            const food = (c.fields.ticket && findFood(foods, c.fields.ticket)) || findFood(foods, c.title);
+            return { name: food?.name ?? c.title, foodId: food?.id ?? null, qty, unit, price, unitPrice, per: per as ReceiptLine['per'], promo: yes(c.fields.promo), ticketName: c.fields.ticket };
+          });
+        const r = await saveImportedReceipt(store, date ?? today(), total, lines.map(({ ticketName: _t, ...l }) => l), f.note);
+        // Garde le nom du ticket comme « autre nom » de l'article (pour les prochains tickets).
+        for (const [i, l] of lines.entries()) {
+          const id = r.lines[i]?.foodId;
+          if (!id || !l.ticketName) continue;
+          const food = await db.foods.get(id);
+          if (food && !food.aliases.some((a) => normalize(a) === normalize(l.ticketName!))) await db.foods.update(id, { aliases: [...food.aliases, l.ticketName] });
+        }
+        break;
+      }
     }
     n++;
   }

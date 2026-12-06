@@ -631,3 +631,78 @@ body { isolation: isolate; }
 .import-item { align-items: flex-start; }
 .import-item .checkbox { margin-top: 3px; }
 .import-item .warn { color: var(--danger); }
+
+/* ---------- Étape 6 : Repas & Courses ---------- */
+.import-wrap + .import-wrap { border-top: 1px solid var(--border); }
+.import-wrap .list-item + .list-item { border-top: 0; }
+.import-children { padding: 0 16px 10px 52px; }
+.import-children summary { cursor: pointer; margin-bottom: 4px; }
+
+.meal-open { background: none; border: 0; padding: 0; text-align: left; color: inherit; font: inherit; min-width: 0; text-decoration: none; display: block; }
+.meal-slot {
+  display: inline-block; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;
+  color: var(--primary); background: var(--primary-soft); border-radius: 6px; padding: 1px 6px; margin-right: 4px; vertical-align: 2px;
+}
+.meal-empty {
+  width: 100%; border: 0; background: none; color: var(--text-soft); display: flex; align-items: center; gap: 8px; font: inherit; text-align: left;
+}
+.meal-empty svg { color: var(--primary); }
+.list > div + div > .task, .list > div + div > .meal-empty { border-top: 1px solid var(--border); }
+.plan-summary .btn { width: 100%; }
+
+.pick-list { display: flex; flex-direction: column; gap: 6px; max-height: 260px; overflow-y: auto; margin-top: 8px; }
+.pick {
+  display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; border-radius: var(--radius-sm);
+  border: 1.5px solid var(--border); background: var(--surface); color: var(--text); font: inherit; text-align: left;
+}
+.pick.on { border-color: var(--primary); background: var(--primary-soft); }
+.pick-emoji { font-size: 20px; }
+
+.cook-card { display: flex; align-items: center; gap: 12px; width: 100%; border: 0; text-align: left; color: var(--text); font: inherit; }
+.cook-card svg { color: var(--primary); flex: none; }
+
+.recipe-thumb {
+  flex: none; border-radius: 14px; overflow: hidden; display: grid; place-items: center;
+  background: var(--primary-soft); line-height: 1;
+}
+.recipe-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.recipe-photo { width: 100%; max-height: 220px; object-fit: cover; border-radius: var(--radius); margin-bottom: 12px; display: block; }
+.recipe-photo-edit { position: relative; }
+.recipe-photo-edit img { width: 100%; max-height: 180px; object-fit: cover; border-radius: var(--radius-sm); display: block; }
+.recipe-photo-edit .icon-btn { position: absolute; top: 6px; right: 6px; background: var(--surface); }
+.fav { color: var(--accent); }
+.icon-btn.is-fav { color: var(--accent); }
+.big-emoji { font-size: 28px; width: 52px; height: 52px; flex: none; }
+
+.ing-list { list-style: none; padding: 0; margin: 0; }
+.ing-list li { display: flex; align-items: baseline; gap: 10px; padding: 8px 2px; border-bottom: 1px solid var(--border); }
+.ing-qty { min-width: 78px; font-weight: 600; color: var(--primary); }
+.ing-home { font-size: 12px; color: var(--text-soft); display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }
+.ing-list li.home .grow { color: var(--text-soft); }
+.steps { padding-left: 22px; margin: 0; }
+.steps li { margin-bottom: 8px; line-height: 1.45; }
+.ing-edit { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+.ing-edit .input { min-width: 0; }
+.ing-edit .input-num { width: 62px; flex: none; }
+.ing-unit { width: 92px; flex: none; }
+
+.pantry-row { align-items: center; }
+.exp { border-radius: 6px; padding: 0 6px; }
+.exp-bientot { background: color-mix(in srgb, var(--accent) 20%, var(--surface)); color: var(--text); }
+.exp-passee { background: var(--surface-2); color: var(--text-soft); }
+
+.store-switch { margin-bottom: 12px; }
+.store-switch .segmented { width: 100%; }
+.total-card .total-num { font-size: 22px; }
+.price-pill {
+  flex: none; border: 0; border-radius: 999px; padding: 6px 10px; font: inherit; font-size: 14px; font-weight: 600;
+  background: var(--surface-2); color: var(--text); white-space: nowrap;
+}
+.price-pill.unknown { background: var(--primary-soft); color: var(--primary); font-weight: 500; }
+.gap-card { margin: 4px 0 0; display: flex; flex-direction: column; gap: 4px; }
+.checkout-line { align-items: center; }
+.price-input { width: 84px; flex: none; text-align: right; }
+.mini-chip { border: 1px solid var(--border); background: none; border-radius: 999px; padding: 1px 8px; font: inherit; font-size: 12px; color: var(--text-soft); }
+.mini-chip.on { background: var(--primary-soft); color: var(--primary); border-color: transparent; }
+.store-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.cheaper { color: var(--primary); font-weight: 600; }

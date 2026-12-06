@@ -263,15 +263,24 @@ export interface HouseProduct {
   updatedAt: string;
 }
 
-/** Liste de courses (simple pour l'instant, enrichie à l'étape « Repas & Courses »). */
+/** Un article de la liste de courses. */
 export interface ShoppingItem {
   id: string;
   name: string;
+  /** Ancienne quantité en texte libre (avant l'étape 6). */
   quantity?: string;
+  /** Quantité et unité (ex. 2 pièces, 500 g, 1.5 kg). */
+  qty?: number | null;
+  unit?: string;
   done: boolean;
-  /** D'où vient l'article (ex. « menage » pour un produit ménager). */
+  /** D'où vient l'article : « menage », « repas », « claude »… */
   source?: string;
   productId?: string | null;
+  /** Aliment du catalogue (pour retrouver ses prix). */
+  foodId?: string | null;
+  /** Rayon (pour trier la liste). */
+  rayon?: string;
+  note?: string;
   createdAt: string;
 }
 
@@ -346,6 +355,137 @@ export interface SpecialBudget {
   start?: string | null;
   end?: string | null;
   archived: boolean;
+  note?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/* ---------------- Repas & Courses (étape 6) ---------------- */
+
+export type StoreId = 'lidl' | 'leclerc';
+
+/** Un prix mémorisé dans un magasin. */
+export interface PriceInfo {
+  amount: number;
+  /** Prix à la pièce / au paquet (« unite »), au kilo ou au litre. */
+  per: 'unite' | 'kg' | 'l';
+  date: string;
+  receiptId?: string | null;
+}
+
+/** Un aliment ou un article du catalogue : il garde ses prix par magasin. */
+export interface Food {
+  id: string;
+  name: string;
+  /** Autres noms (ex. le nom abrégé du ticket). */
+  aliases: string[];
+  rayon: string;
+  /** Contenu d'un paquet (ex. 500 g), pour estimer le coût d'une recette. */
+  packQty?: number | null;
+  packUnit?: string;
+  /** Dernier prix habituel (hors promo) par magasin. */
+  prices: Partial<Record<StoreId, PriceInfo>>;
+  /** Dernier prix en promo par magasin (ne fausse pas le prix habituel). */
+  promos?: Partial<Record<StoreId, PriceInfo>>;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface RecipeIngredient {
+  id: string;
+  name: string;
+  qty: number | null;
+  unit: string;
+  foodId?: string | null;
+  optional?: boolean;
+}
+
+export interface Recipe {
+  id: string;
+  name: string;
+  emoji: string;
+  photoId?: string | null;
+  /** Nombre de portions de la recette d'origine. */
+  servings: number;
+  prepMin: number | null;
+  cookMin: number | null;
+  tags: string[];
+  favorite: boolean;
+  ingredients: RecipeIngredient[];
+  /** Une étape par ligne. */
+  steps: string;
+  notes?: string;
+  /** Se congèle bien (batch cooking). */
+  freezes?: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type PantryPlace = 'placard' | 'frigo' | 'congelateur';
+
+/** Ce qu'il y a dans les placards, le frigo et le congélateur. */
+export interface PantryItem {
+  id: string;
+  name: string;
+  foodId?: string | null;
+  qty: number | null;
+  unit: string;
+  place: PantryPlace;
+  /** Date de péremption (facultative). */
+  expires?: string | null;
+  /** Plat maison (batch cooking) venant d'une recette. */
+  recipeId?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type MealSlot = 'matin' | 'midi' | 'soir';
+
+/** Un repas prévu dans le planning. */
+export interface Meal {
+  id: string;
+  date: string;
+  slot: MealSlot;
+  recipeId?: string | null;
+  /** Texte libre quand il n'y a pas de recette (« Restes », « Resto »…). */
+  title: string;
+  servings: number;
+  /** Portions en plus à mettre au congélateur (batch cooking). */
+  extra?: number;
+  /** Plat pris dans les placards / le congélateur. */
+  pantryId?: string | null;
+  done: boolean;
+  note?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ReceiptLine {
+  name: string;
+  foodId?: string | null;
+  qty: number | null;
+  unit?: string;
+  /** Montant payé pour la ligne. */
+  price: number | null;
+  /** Prix à la pièce ou au kilo. */
+  unitPrice?: number | null;
+  per?: PriceInfo['per'];
+  promo?: boolean;
+}
+
+/** Un ticket de caisse. */
+export interface Receipt {
+  id: string;
+  store: StoreId;
+  date: string;
+  /** Total réel (après les bons de réduction). */
+  total: number;
+  currency: Currency;
+  /** Total estimé avant les courses (pour l'écart). */
+  estimated?: number | null;
+  lines: ReceiptLine[];
+  /** Dépense créée dans le budget (catégorie Courses). */
+  transactionId?: string | null;
   note?: string;
   createdAt: string;
   updatedAt: string;

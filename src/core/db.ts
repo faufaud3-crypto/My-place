@@ -1,7 +1,7 @@
 import Dexie, { type Table } from 'dexie';
 import type {
   CalEvent, Category, Chore, ChoreLog, ChoreSlot, HouseProduct, Idea, Project, ProjectEntry, ProjectLog, Promo, Review, Room, Sale,
-  ShoppingItem, Task, BudgetCategory, Transaction, Recurring, SpecialBudget,
+  ShoppingItem, Task, BudgetCategory, Transaction, Recurring, SpecialBudget, Food, Recipe, PantryItem, Meal, Receipt,
 } from './types';
 
 /** Petite table clé → valeur pour les réglages et infos de l'app. */
@@ -42,6 +42,11 @@ export class MyPlaceDB extends Dexie {
   transactions!: Table<Transaction, string>;
   recurring!: Table<Recurring, string>;
   specialBudgets!: Table<SpecialBudget, string>;
+  foods!: Table<Food, string>;
+  recipes!: Table<Recipe, string>;
+  pantry!: Table<PantryItem, string>;
+  meals!: Table<Meal, string>;
+  receipts!: Table<Receipt, string>;
 
   constructor() {
     super('my-place');
@@ -92,6 +97,15 @@ export class MyPlaceDB extends Dexie {
       transactions: 'id, date, type, categoryId, specialBudgetId',
       recurring: 'id, kind',
       specialBudgets: 'id, archived',
+    });
+    // Étape 6 : repas, recettes, placards, prix et tickets.
+    this.version(7).stores({
+      foods: 'id, name',
+      recipes: 'id, name, favorite, updatedAt',
+      pantry: 'id, foodId, place, expires',
+      meals: 'id, date, recipeId',
+      receipts: 'id, date, store',
+      shopping: 'id, productId, foodId, createdAt',
     });
   }
 }

@@ -14,6 +14,8 @@ import { MAISON_WIDGETS } from './maison/widgets';
 import { choreSearch, productSearch } from './maison/search';
 import { BUDGET_WIDGETS } from './budget/widgets';
 import { recurringSearch, specialSearch, txSearch } from './budget/search';
+import { REPAS_WIDGETS } from './repas/widgets';
+import { foodSearch, pantrySearch, recipeSearch } from './repas/search';
 
 export const MODULES: ModuleDef[] = [
   { id: 'accueil', title: "Aujourd'hui", icon: Sun, path: '/', group: 'Quotidien', page: lazy(() => import('./accueil/AccueilPage')) },
@@ -38,7 +40,10 @@ export const MODULES: ModuleDef[] = [
     id: 'budget', title: 'Budget', icon: Wallet, path: '/budget', group: 'Foyer',
     page: lazy(() => import('./budget/BudgetPage')), widgets: BUDGET_WIDGETS, search: [txSearch, recurringSearch, specialSearch],
   },
-  { id: 'repas', title: 'Repas & Courses', icon: UtensilsCrossed, path: '/repas', group: 'Foyer', plannedStep: 6 },
+  {
+    id: 'repas', title: 'Repas & Courses', icon: UtensilsCrossed, path: '/repas', group: 'Foyer',
+    page: lazy(() => import('./repas/RepasPage')), widgets: REPAS_WIDGETS, search: [recipeSearch, pantrySearch, foodSearch],
+  },
   { id: 'admin', title: 'Administratif', icon: FileText, path: '/administratif', group: 'Foyer', plannedStep: 9 },
   { id: 'sport', title: 'Sport', icon: Dumbbell, path: '/sport', group: 'Moi', plannedStep: 8 },
   { id: 'objectifs', title: 'Objectifs', icon: Target, path: '/objectifs', group: 'Moi', plannedStep: 10 },

@@ -42,7 +42,7 @@ export default function ClaudePage() {
 
 function ExportCard() {
   const toast = useToast();
-  const [o, setO] = useState<SummaryOptions>({ days: 7, taches: true, rdv: true, projets: true, menage: false, idees: false });
+  const [o, setO] = useState<SummaryOptions>({ days: 7, taches: true, rdv: true, projets: true, menage: false, idees: false, repas: false });
   const [text, setText] = useState('');
   const [show, setShow] = useState(false);
   useEffect(() => {
@@ -67,6 +67,7 @@ function ExportCard() {
       <Toggle checked={o.projets} onChange={(projets) => set({ projets })} label="Projets" />
       <Toggle checked={o.menage} onChange={(menage) => set({ menage })} label="Ménage prévu" />
       <Toggle checked={o.idees} onChange={(idees) => set({ idees })} label="Idées en attente" />
+      <Toggle checked={!!o.repas} onChange={(repas) => set({ repas })} label="Repas, placards et recettes" />
       <button className="link-btn" onClick={() => setShow(!show)}>
         {show ? 'Masquer l’aperçu' : 'Voir ce qui sera copié'}
       </button>
@@ -98,10 +99,12 @@ function ImportCard() {
   const [picked, setPicked] = useState<Set<string>>(new Set());
 
   async function read(t = text) {
-    const [categories, projects, rooms] = await Promise.all([db.categories.toArray(), db.projects.toArray(), db.rooms.toArray()]);
-    const r = parseImport(t, { categories, projects, rooms });
+    const [categories, projects, rooms, recipes, receipts] = await Promise.all([
+      db.categories.toArray(), db.projects.toArray(), db.rooms.toArray(), db.recipes.toArray(), db.receipts.toArray(),
+    ]);
+    const r = parseImport(t, { categories, projects, rooms, recipes, receipts });
     setParsed(r);
-    setPicked(new Set(r.items.filter((i) => !(i.kind === 'categorie' && i.warnings.length)).map((i) => i.key)));
+    setPicked(new Set(r.items.filter((i) => !i.skip && !(i.kind === 'categorie' && i.warnings.length) && !(i.kind === 'ticket' && i.warnings.some((w) => w.includes('ne sera pas'))) ).map((i) => i.key)));
   }
   const toggle = (k: string) =>
     setPicked((p) => {
@@ -160,7 +163,8 @@ function ImportCard() {
               <span className="field-label">À ajouter ({picked.size} sur {parsed.items.length})</span>
               <div className="list">
                 {parsed.items.map((it) => (
-                  <label key={it.key} className="list-item import-item">
+                  <div key={it.key} className="import-wrap">
+                  <label className="list-item import-item">
                     <input type="checkbox" className="checkbox" checked={picked.has(it.key)} onChange={() => toggle(it.key)} />
                     <span className="grow">
                       <span className="tag">{KIND_LABEL[it.kind]}</span> {it.title}
@@ -172,6 +176,19 @@ function ImportCard() {
                       ))}
                     </span>
                   </label>
+                  {it.children && it.kind === 'ticket' && it.children.length > 0 && (
+                    <details className="import-children">
+                      <summary className="hint small">Voir les {it.children.length} articles</summary>
+                      {it.children.map((c, i) => (
+                        <div key={i} className="hint small">
+                          {c.title}
+                          {c.fields.prix ? ` · ${c.fields.prix}` : ''}
+                          {/^(oui|yes)$/i.test(c.fields.promo ?? '') ? ' 🏷️' : ''}
+                        </div>
+                      ))}
+                    </details>
+                  )}
+                  </div>
                 ))}
               </div>
               <button
@@ -214,7 +231,7 @@ function InstructionsCard() {
       </h2>
       <p className="hint small">
         Il explique à Claude comment te répondre pour que l’app comprenne. Le plus simple : crée un projet « My Place » dans l’app Claude et colle ce texte dans ses
-        instructions. Sinon, colle-le au début d’une conversation. Il contient le nom de tes catégories, projets et pièces.
+        instructions. Sinon, colle-le au début d’une conversation. Il contient le nom de tes catégories, projets, pièces et recettes. Pour un ticket de caisse : envoie la capture à Claude, il te répond avec un bloc à coller ici.
       </p>
       <button className="link-btn" onClick={() => setShow(!show)}>
         {show ? 'Masquer le texte' : 'Voir le texte'}
