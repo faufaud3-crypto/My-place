@@ -274,3 +274,79 @@ export interface ShoppingItem {
   productId?: string | null;
   createdAt: string;
 }
+
+/* ---------------- Budget (étape 4) ---------------- */
+
+export type Currency = 'CHF' | 'EUR';
+export type MoneyType = 'depense' | 'revenu' | 'epargne';
+/** Dépense commune (foyer) ou personnelle. */
+export type Share = 'perso' | 'commun';
+
+export interface BudgetCategory {
+  id: string;
+  name: string;
+  color: string;
+  type: MoneyType;
+  /** Plafond mensuel facultatif (CHF). */
+  limit?: number | null;
+  order: number;
+}
+
+/** Une dépense, un revenu ou un versement d'épargne ponctuel. */
+export interface Transaction {
+  id: string;
+  type: MoneyType;
+  label: string;
+  /** Montant dans la devise d'origine. */
+  amount: number;
+  currency: Currency;
+  /** Valeur convertie en CHF (avec le taux réglé au moment de la saisie). */
+  chf: number;
+  date: string;
+  categoryId: string | null;
+  nature: 'fixe' | 'variable';
+  share: Share;
+  specialBudgetId?: string | null;
+  note?: string;
+  /** Origine (ex. « courses » pour un ticket de caisse). */
+  source?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Charges fixes, abonnements, revenus et épargne réguliers. */
+export interface Recurring {
+  id: string;
+  kind: 'revenu' | 'fixe' | 'abonnement' | 'epargne';
+  label: string;
+  amount: number;
+  currency: Currency;
+  categoryId: string | null;
+  /** Jour du mois (1–31). */
+  day: number;
+  freq: 'mois' | 'trimestre' | 'an';
+  /** Mois de référence 'yyyy-MM' (début ; pour trimestre / année : mois de paiement). */
+  startMonth: string;
+  endMonth?: string | null;
+  share: Share;
+  active: boolean;
+  /** Taux EUR→CHF propre à cette opération (sinon le taux des réglages). */
+  rate?: number | null;
+  note?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Budget à part (Noël, vacances, cadeaux…). */
+export interface SpecialBudget {
+  id: string;
+  name: string;
+  emoji: string;
+  amount: number;
+  start?: string | null;
+  end?: string | null;
+  archived: boolean;
+  note?: string;
+  createdAt: string;
+  updatedAt: string;
+}

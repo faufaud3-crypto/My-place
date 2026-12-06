@@ -14,4 +14,4 @@ export function joursDepuis(iso: string, now = new Date()): number {
 
 /** Montant en francs suisses : « CHF 1’234.50 » */
 export const chf = (n: number) =>
-  new Intl.NumberFormat('fr-CH', { style: 'currency', currency: 'CHF' }).format(n);
+  `CHF ${new Intl.NumberFormat('de-CH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Math.round(n * 100) / 100 || 0)}`;

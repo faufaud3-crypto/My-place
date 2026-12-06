@@ -1,7 +1,7 @@
 import Dexie, { type Table } from 'dexie';
 import type {
   CalEvent, Category, Chore, ChoreLog, ChoreSlot, HouseProduct, Idea, Project, ProjectEntry, ProjectLog, Promo, Review, Room, Sale,
-  ShoppingItem, Task,
+  ShoppingItem, Task, BudgetCategory, Transaction, Recurring, SpecialBudget,
 } from './types';
 
 /** Petite table clé → valeur pour les réglages et infos de l'app. */
@@ -38,6 +38,10 @@ export class MyPlaceDB extends Dexie {
   choreSlots!: Table<ChoreSlot, string>;
   products!: Table<HouseProduct, string>;
   shopping!: Table<ShoppingItem, string>;
+  budgetCategories!: Table<BudgetCategory, string>;
+  transactions!: Table<Transaction, string>;
+  recurring!: Table<Recurring, string>;
+  specialBudgets!: Table<SpecialBudget, string>;
 
   constructor() {
     super('my-place');
@@ -82,6 +86,13 @@ export class MyPlaceDB extends Dexie {
           }
         }),
       );
+    // Étape 4 : budget.
+    this.version(6).stores({
+      budgetCategories: 'id, type, order',
+      transactions: 'id, date, type, categoryId, specialBudgetId',
+      recurring: 'id, kind',
+      specialBudgets: 'id, archived',
+    });
   }
 }
 
@@ -111,6 +122,10 @@ export async function ensureDefaults(): Promise<void> {
       p.level = (p.quantity ?? 1) <= (p.threshold ?? 0) ? 25 : 100;
       p.alertAt = 25;
     });
+  if ((await db.budgetCategories.count()) === 0) {
+    const { seedBudget } = await import('../modules/budget/seed');
+    await seedBudget();
+  }
   if (!(await db.kv.get('seed.maison.v1'))) {
     const { seedMaison } = await import('../modules/maison/seed');
     await seedMaison();
