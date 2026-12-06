@@ -1,4 +1,4 @@
-import { getKV, setKV } from './db';
+import { ensureDefaults, getKV, setKV } from './db';
 import { META_FIRST_LAUNCH } from './settings';
 
 /**
@@ -8,6 +8,7 @@ import { META_FIRST_LAUNCH } from './settings';
 export async function initStorage(): Promise<void> {
   const first = await getKV<string | null>(META_FIRST_LAUNCH, null);
   if (!first) await setKV(META_FIRST_LAUNCH, new Date().toISOString());
+  await ensureDefaults();
   try {
     if (navigator.storage?.persisted && !(await navigator.storage.persisted())) {
       await navigator.storage.persist?.();

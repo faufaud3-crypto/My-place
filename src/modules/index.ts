@@ -4,11 +4,21 @@ import {
   Dumbbell, FileText, Target, Moon, Film, Quote, Settings,
 } from 'lucide-react';
 import type { ModuleDef } from '../core/modules';
+import { TASK_WIDGETS } from './taches/widgets';
+import { IDEA_WIDGETS } from './idees/widgets';
+import { eventSearch, taskSearch } from './taches/search';
+import { ideaSearch } from './idees/search';
 
 export const MODULES: ModuleDef[] = [
   { id: 'accueil', title: "Aujourd'hui", icon: Sun, path: '/', group: 'Quotidien', page: lazy(() => import('./accueil/AccueilPage')) },
-  { id: 'calendrier', title: 'Tâches & calendrier', icon: CalendarDays, path: '/calendrier', group: 'Quotidien', plannedStep: 1 },
-  { id: 'idees', title: 'Boîte à idées', icon: Lightbulb, path: '/idees', group: 'Quotidien', plannedStep: 1 },
+  {
+    id: 'calendrier', title: 'Tâches & calendrier', icon: CalendarDays, path: '/calendrier', group: 'Quotidien',
+    page: lazy(() => import('./taches/CalendarPage')), widgets: TASK_WIDGETS, search: [taskSearch, eventSearch],
+  },
+  {
+    id: 'idees', title: 'Boîte à idées', icon: Lightbulb, path: '/idees', group: 'Quotidien',
+    page: lazy(() => import('./idees/IdeesPage')), widgets: IDEA_WIDGETS, search: [ideaSearch],
+  },
   { id: 'projets', title: 'Projets', icon: FolderHeart, path: '/projets', group: 'Création', plannedStep: 2 },
   { id: 'tiktok', title: 'TikTok Nostalgie', icon: Clapperboard, path: '/tiktok', group: 'Création', plannedStep: 7 },
   { id: 'maison', title: 'Maison & Ménage', icon: Home, path: '/maison', group: 'Foyer', plannedStep: 3 },

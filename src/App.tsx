@@ -1,4 +1,4 @@
-import { Suspense, useEffect } from 'react';
+import { Suspense, lazy, useEffect } from 'react';
 import { HashRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { MODULES } from './modules';
 import MenuPage from './modules/menu/MenuPage';
@@ -7,6 +7,11 @@ import { BottomNav } from './layout/BottomNav';
 import { UpdatePrompt } from './components/UpdatePrompt';
 import { useApplyTheme } from './core/theme/useApplyTheme';
 import { initStorage } from './core/storage';
+import { ToastProvider } from './components/Toast';
+import { IdeaFab } from './modules/idees/IdeaFab';
+
+const RecherchePage = lazy(() => import('./modules/recherche/RecherchePage'));
+const CategoriesPage = lazy(() => import('./modules/reglages/CategoriesPage'));
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -32,6 +37,7 @@ export default function App() {
 
   return (
     <HashRouter>
+      <ToastProvider>
       <ScrollToTop />
       <main className="app">
         <Suspense fallback={null}>
@@ -41,18 +47,22 @@ export default function App() {
               return (
                 <Route
                   key={m.id}
-                  path={m.path === '/' ? '/' : `${m.path}/*`}
+                  path={m.path === '/' ? '/' : m.id === 'reglages' ? m.path : `${m.path}/*`}
                   element={Page ? <Page /> : <ComingSoonPage module={m} />}
                 />
               );
             })}
             <Route path="/menu" element={<MenuPage />} />
+            <Route path="/recherche" element={<RecherchePage />} />
+            <Route path="/reglages/categories" element={<CategoriesPage />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </Suspense>
       </main>
+      <IdeaFab />
       <BottomNav />
       <UpdatePrompt />
+      </ToastProvider>
     </HashRouter>
   );
 }

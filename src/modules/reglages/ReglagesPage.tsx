@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { Download, Upload, ShieldCheck, Trash2, Check } from 'lucide-react';
+import { Download, Upload, ShieldCheck, Trash2, Tags, ChevronRight } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { useToast } from '../../components/Toast';
 import { THEMES } from '../../core/theme/themes';
 import { updateSettings, useSettings, useLastBackup, type ColorMode } from '../../core/settings';
 import {
   createBackup, markBackupDone, readBackup, restoreBackup, type BackupSummary,
 } from '../../core/backup';
-import { db } from '../../core/db';
+import { db, ensureDefaults } from '../../core/db';
 import { storageStatus } from '../../core/storage';
 import { dateHeure, dateLongue } from '../../core/format';
 import { Sheet } from '../../components/Sheet';
@@ -17,22 +19,6 @@ const MODES: { id: ColorMode; label: string }[] = [
   { id: 'sombre', label: 'Sombre' },
   { id: 'auto', label: 'Auto' },
 ];
-
-function useToast() {
-  const [msg, setMsg] = useState<string | null>(null);
-  useEffect(() => {
-    if (!msg) return;
-    const t = setTimeout(() => setMsg(null), 3500);
-    return () => clearTimeout(t);
-  }, [msg]);
-  const node = msg ? (
-    <div className="toast" role="status">
-      <Check size={18} />
-      <div className="grow">{msg}</div>
-    </div>
-  ) : null;
-  return [node, setMsg] as const;
-}
 
 function ApparenceSection() {
   const s = useSettings();
@@ -235,6 +221,7 @@ function StockageSection({ toast }: { toast: (m: string) => void }) {
     await db.transaction('rw', db.tables, async () => {
       for (const t of db.tables) await t.clear();
     });
+    await ensureDefaults();
     setConfirm(false);
     toast('Toutes les données ont été effacées.');
   }
@@ -290,7 +277,7 @@ function StockageSection({ toast }: { toast: (m: string) => void }) {
 }
 
 export default function ReglagesPage() {
-  const [toastNode, toast] = useToast();
+  const toast = useToast();
   const { hash } = useLocation();
   useEffect(() => {
     if (hash) document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: 'smooth' });
@@ -301,12 +288,23 @@ export default function ReglagesPage() {
       <BackLink />
       <h1 className="page-title">Réglages</h1>
       <ApparenceSection />
+      <section>
+        <h2 className="section-title">Organisation</h2>
+        <div className="list">
+          <Link to="/reglages/categories" className="list-item">
+            <span className="list-icon">
+              <Tags size={20} />
+            </span>
+            <span className="grow">Catégories</span>
+            <ChevronRight size={18} className="chev" />
+          </Link>
+        </div>
+      </section>
       <SauvegardeSection toast={toast} />
       <StockageSection toast={toast} />
       <p className="muted small" style={{ textAlign: 'center', marginTop: 28 }}>
         My Place · version {__APP_VERSION__}
       </p>
-      {toastNode}
     </>
   );
 }

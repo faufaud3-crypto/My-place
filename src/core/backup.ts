@@ -1,4 +1,4 @@
-import { db, setKV } from './db';
+import { db, ensureDefaults, setKV } from './db';
 import { META_LAST_BACKUP } from './settings';
 
 /**
@@ -133,4 +133,5 @@ export async function restoreBackup(summary: BackupSummary): Promise<void> {
   // (si le fichier ne la contenait pas déjà).
   const last = await db.kv.get(META_LAST_BACKUP);
   if (!last) await setKV(META_LAST_BACKUP, summary.exportedAt);
+  await ensureDefaults();
 }
