@@ -22,6 +22,13 @@ import { SPORT_WIDGETS } from './sport/widgets';
 import { sportSearch } from './sport/search';
 import { ADMIN_WIDGETS } from './admin/widgets';
 import { adminSearch } from './admin/search';
+import { QUOTE_WIDGETS } from './citations/widgets';
+import { quoteSearch } from './citations/search';
+import { GOAL_WIDGETS } from './objectifs/widgets';
+import { goalSearch } from './objectifs/search';
+import { CYCLE_WIDGETS } from './cycle/widgets';
+import { FILM_WIDGETS } from './films/widgets';
+import { mediaSearch } from './films/search';
 
 export const MODULES: ModuleDef[] = [
   { id: 'accueil', title: "Aujourd'hui", icon: Sun, path: '/', group: 'Quotidien', page: lazy(() => import('./accueil/AccueilPage')) },
@@ -61,10 +68,20 @@ export const MODULES: ModuleDef[] = [
     id: 'sport', title: 'Sport', icon: Dumbbell, path: '/sport', group: 'Moi',
     page: lazy(() => import('./sport/SportPage')), widgets: SPORT_WIDGETS, search: [sportSearch],
   },
-  { id: 'objectifs', title: 'Objectifs', icon: Target, path: '/objectifs', group: 'Moi', plannedStep: 10 },
-  { id: 'cycle', title: 'Cycle', icon: Moon, path: '/cycle', group: 'Moi', plannedStep: 10 },
-  { id: 'films', title: 'Films & séries', icon: Film, path: '/films', group: 'Moi', plannedStep: 10 },
-  { id: 'citations', title: 'Citations de films', icon: Quote, path: '/citations', group: 'Moi', plannedStep: 10 },
+  {
+    id: 'objectifs', title: 'Objectifs', icon: Target, path: '/objectifs', group: 'Moi',
+    page: lazy(() => import('./objectifs/ObjectifsPage')), widgets: GOAL_WIDGETS, search: [goalSearch],
+  },
+  // Pas de recherche globale pour le cycle : ces données restent discrètes.
+  { id: 'cycle', title: 'Cycle', icon: Moon, path: '/cycle', group: 'Moi', page: lazy(() => import('./cycle/CyclePage')), widgets: CYCLE_WIDGETS },
+  {
+    id: 'films', title: 'Films & séries', icon: Film, path: '/films', group: 'Moi',
+    page: lazy(() => import('./films/FilmsPage')), widgets: FILM_WIDGETS, search: [mediaSearch],
+  },
+  {
+    id: 'citations', title: 'Citations de films', icon: Quote, path: '/citations', group: 'Moi',
+    page: lazy(() => import('./citations/CitationsPage')), widgets: QUOTE_WIDGETS, search: [quoteSearch],
+  },
   { id: 'personnalisation', title: 'Personnalisation', icon: Palette, path: '/personnalisation', group: 'App', page: lazy(() => import('./personnalisation/PersonnalisationPage')) },
   { id: 'claude', title: 'Échanger avec Claude', icon: MessageCircleHeart, path: '/claude', group: 'App', page: lazy(() => import('./claude/ClaudePage')) },
   { id: 'reglages', title: 'Réglages', icon: Settings, path: '/reglages', group: 'App', page: lazy(() => import('./reglages/ReglagesPage')) },

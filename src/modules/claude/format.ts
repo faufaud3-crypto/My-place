@@ -18,7 +18,9 @@ import {
   EQUIPMENT, MUSCLES, WEEKDAY_NAMES, blankExercise, blankItem, blankProgram, blankWorkout, equipText, findExercise, getSportPrefs, itemLabel, progressOf, mainMetric, fmtMetric,
 } from '../sport/logic';
 import { AD_CATEGORIES, AD_STATUS, DOC_STATE, adCat, blankDoc, blankProcedure, deadlineLabel, isOpen as adIsOpen, saveProcedure, sortOpen } from '../admin/logic';
-import type { AdDocState, AdStatus } from '../../core/types';
+import type { AdDocState, AdStatus, MediaStatus } from '../../core/types';
+import { blankGoal, deadlineText, freqLabel as goalFreq, progress as goalProgress, saveGoal, streakLabel, weekCount } from '../objectifs/logic';
+import { MEDIA_STATUS, blankMedia, progressLabel as mediaProgress, saveMedia } from '../films/logic';
 
 /* =====================================================================
  * Échange avec Claude par copier-coller. Rien ne quitte le téléphone tout
@@ -38,6 +40,8 @@ export interface SummaryOptions {
   tiktok?: boolean;
   sport?: boolean;
   admin?: boolean;
+  objectifs?: boolean;
+  films?: boolean;
 }
 
 export async function buildSummary(o: SummaryOptions): Promise<string> {
@@ -191,6 +195,33 @@ export async function buildSummary(o: SummaryOptions): Promise<string> {
     );
     out.push('');
   }
+  if (o.objectifs) {
+    const [goals, tasks] = await Promise.all([db.goals.toArray(), db.tasks.toArray()]);
+    const open = goals.filter((g) => g.status === 'en_cours');
+    out.push('MES OBJECTIFS EN COURS');
+    out.push(
+      ...(open.length
+        ? open.map((g) => {
+            if (g.kind === 'habitude') return `- Habitude : ${g.title} — ${goalFreq(g.perWeek)} · ${weekCount(g, t0)} fois cette semaine${streakLabel(g, t0) ? ` · ${streakLabel(g, t0)}` : ''}`;
+            const pr = goalProgress(g, tasks);
+            const todo = g.steps.filter((x) => !x.done).map((x) => x.text);
+            return `- Objectif : ${g.title} — ${pr.total ? `${pr.done}/${pr.total} étapes` : 'sans étapes'}${g.deadline ? ` · ${deadlineText(g, t0)}` : ''}${todo.length ? ` · reste : ${todo.slice(0, 8).join(', ')}` : ''}`;
+          })
+        : ['- (aucun)']),
+    );
+    out.push('');
+  }
+  if (o.films) {
+    const media = await db.media.toArray();
+    const by = (st: MediaStatus) => media.filter((m) => m.status === st);
+    const name = (m: (typeof media)[number]) => `${m.title}${m.kind === 'serie' ? ' (série)' : ''}`;
+    out.push('FILMS & SÉRIES');
+    out.push(`- En cours : ${by('en_cours').map((m) => `${name(m)}${mediaProgress(m) ? ' ' + mediaProgress(m) : ''}`).join(', ') || '(rien)'}`);
+    out.push(`- À voir : ${by('a_voir').map(name).join(', ') || '(rien)'}`);
+    const seen = by('vu').sort((a, b) => (b.watchedOn ?? '').localeCompare(a.watchedOn ?? '')).slice(0, 30);
+    out.push(`- Vus récemment : ${seen.map((m) => `${name(m)}${m.rating ? ` ${m.rating}/5` : ''}${m.favorite ? ' ♥' : ''}`).join(', ') || '(rien)'}`);
+    out.push('');
+  }
   out.push(`Mes catégories : ${cats.map((c) => c.name).join(', ')}`);
   return out.join('\n').trim();
 }
@@ -202,7 +233,7 @@ export async function buildInstructions(): Promise<string> {
     db.categories.orderBy('order').toArray(), db.projects.toArray(), db.rooms.orderBy('order').toArray(), db.recipes.toArray(), db.spExercises.toArray(), getSportPrefs(),
   ]);
   const active = projects.filter((p) => p.status !== 'archive').map((p) => p.name);
-  return `J’utilise une app d’organisation personnelle appelée My Place. Quand je te demande de m’aider à planifier (tâches, rendez-vous, ménage, idées, projets, repas, recettes, courses, vidéos TikTok, séances de sport, démarches administratives) ou de lire un ticket de caisse, termine ta réponse par un bloc à copier que l’app sait lire, en respectant exactement ce format :
+  return `J’utilise une app d’organisation personnelle appelée My Place. Quand je te demande de m’aider à planifier (tâches, rendez-vous, ménage, idées, projets, repas, recettes, courses, vidéos TikTok, séances de sport, démarches administratives, objectifs, habitudes, films et séries) ou de lire un ticket de caisse, termine ta réponse par un bloc à copier que l’app sait lire, en respectant exactement ce format :
 
 #MYPLACE
 TACHE | titre | date=2026-12-08 | categorie=Pro | priorite=haute | duree=30 | projet=Nom du projet | repeter=semaine | note=…
@@ -225,6 +256,10 @@ SEANCE | nom de la séance | emoji=🍑 | programme=Nom du programme | jours=lun
 EXO | nom de l’exercice | series=3 | reps=12 | charge=8 | repos=60 | zone=fessiers | materiel=haltères
 DEMARCHE | nom | organisme=… | categorie=impots | statut=a_faire | limite=2027-03-31 | prochaine=prochaine action | prochainedate=2026-12-15 | reference=… | note=…
 DOCUMENT | nom du document | etat=manquant
+OBJECTIF | titre | emoji=🎯 | limite=2027-03-31 | domaine=perso | projet=Nom du projet
+ETAPE | une étape de l’objectif
+HABITUDE | titre | emoji=💧 | fois=3 | domaine=perso
+FILM | titre | type=film | statut=a_voir | annee=2001 | genres=Comédie, Romance | saison=2 | episode=5 | note=4 | vu=2026-12-01 | avis=… | plateforme=Netflix
 #FIN
 
 Règles :
@@ -258,6 +293,10 @@ Démarches administratives :
 - limite = la date limite. Les lignes DOCUMENT (documents nécessaires) suivent directement leur DEMARCHE ; etat = manquant, pret ou envoye.
 - Je vis en Suisse (et j’ai aussi parfois des démarches en France) : ne donne une date limite officielle que si tu en es sûr, sinon laisse-la vide.
 
+Objectifs, habitudes, films :
+- Les lignes ETAPE qui suivent un OBJECTIF sont ses étapes. domaine = perso ou pro. Pour une HABITUDE, fois = nombre de fois par semaine (7 = tous les jours) ; reste doux et réaliste.
+- FILM : type = film ou serie ; statut = a_voir, en_cours ou vu ; note de 1 à 5 ; saison et episode = où j’en suis dans une série.
+
 Tickets de caisse (quand je t’envoie la photo ou la capture d’un ticket) :
 - Une ligne TICKET (magasin = Lidl ou Leclerc), puis une ligne ARTICLE par produit, juste en dessous.
 - total = le montant final après les bons de réduction : « Ton Prix Lidl » chez Lidl, « Reste à payer » chez Leclerc (même si une partie est payée avec le bon d’achat de la carte).
@@ -279,7 +318,7 @@ Mes exercices : ${exercises.map((e) => e.name).sort((a, b) => a.localeCompare(b,
 
 /* ---------------- 3. Lecture d'un texte venant de Claude ---------------- */
 
-export type ImportKind = 'tache' | 'rdv' | 'idee' | 'projet' | 'menage' | 'courses' | 'categorie' | 'repas' | 'recette' | 'placard' | 'ticket' | 'tiktok' | 'seance' | 'demarche';
+export type ImportKind = 'tache' | 'rdv' | 'idee' | 'projet' | 'menage' | 'courses' | 'categorie' | 'repas' | 'recette' | 'placard' | 'ticket' | 'tiktok' | 'seance' | 'demarche' | 'objectif' | 'habitude' | 'film';
 type ChildKind = 'ingredient' | 'etape' | 'article' | 'script' | 'exo' | 'document';
 
 export interface ImportItem {
@@ -299,7 +338,7 @@ export interface ImportItem {
 
 export const KIND_LABEL: Record<ImportKind, string> = {
   tache: 'Tâche', rdv: 'Rendez-vous', idee: 'Idée', projet: 'Projet', menage: 'Tâche ménagère', courses: 'Courses', categorie: 'Catégorie',
-  repas: 'Repas', recette: 'Recette', placard: 'Placards', ticket: 'Ticket', tiktok: 'TikTok', seance: 'Séance de sport', demarche: 'Démarche',
+  repas: 'Repas', recette: 'Recette', placard: 'Placards', ticket: 'Ticket', tiktok: 'TikTok', seance: 'Séance de sport', demarche: 'Démarche', objectif: 'Objectif', habitude: 'Habitude', film: 'Film / série',
 };
 
 const CHILD_KINDS: Record<string, ChildKind> = { ingredient: 'ingredient', ingredients: 'ingredient', etape: 'etape', step: 'etape', article: 'article', ligne: 'article', script: 'script', exo: 'exo', exercice: 'exo', exercise: 'exo', document: 'document', doc: 'document', piece: 'document' };
@@ -319,6 +358,9 @@ const KINDS: Record<string, ImportKind> = {
   tiktok: 'tiktok', video: 'tiktok', contenu: 'tiktok',
   seance: 'seance', workout: 'seance', entrainement: 'seance',
   demarche: 'demarche', administratif: 'demarche', dossier: 'demarche',
+  objectif: 'objectif', objectifs: 'objectif', goal: 'objectif', but: 'objectif',
+  habitude: 'habitude', habitudes: 'habitude', habit: 'habitude', routine: 'habitude',
+  film: 'film', films: 'film', serie: 'film', series: 'film', movie: 'film',
 };
 
 /** Accepte « 2026-12-08 », « 08.12.2026 », « 8/12/2026 », « aujourd'hui », « demain ». */
@@ -366,7 +408,7 @@ export function parseImport(
       const parent = items[items.length - 1];
       const ok =
         parent &&
-        ((child === 'article' && parent.kind === 'ticket') || (child === 'script' && parent.kind === 'tiktok') || (child === 'exo' && parent.kind === 'seance') || (child === 'document' && parent.kind === 'demarche') || ((child === 'ingredient' || child === 'etape') && parent.kind === 'recette'));
+        ((child === 'article' && parent.kind === 'ticket') || (child === 'script' && parent.kind === 'tiktok') || (child === 'exo' && parent.kind === 'seance') || (child === 'document' && parent.kind === 'demarche') || ((child === 'ingredient' || child === 'etape') && parent.kind === 'recette') || (child === 'etape' && parent.kind === 'objectif'));
       if (!ok) {
         ignored.push(raw.trim());
         continue;
@@ -396,6 +438,7 @@ export function parseImport(
       const i = p.indexOf('=');
       if (i > 0) fields[normalize(p.slice(0, i).trim())] = p.slice(i + 1).trim();
     }
+    if (kind === 'film' && head.startsWith('serie') && !fields.type) fields.type = 'serie';
     const it: ImportItem = { key: newId(), kind, title: parts[1], fields, details: [], warnings: [] };
     const f = fields;
     if (f.date) {
@@ -508,6 +551,22 @@ export function parseImport(
       const docs = ch.filter((c) => c.kind === 'document');
       if (docs.length) it.details.push(`${docs.length} document${docs.length > 1 ? 's' : ''}`);
     }
+    if (it.kind === 'objectif') {
+      const ns = ch.filter((c) => c.kind === 'etape').length;
+      if (ns) it.details.push(`${ns} étape${ns > 1 ? 's' : ''}`);
+      if (it.fields.limite) {
+        const dl = parseDate(it.fields.limite);
+        if (dl) it.details.push(`pour le ${jourCourt(dl)}`);
+        else it.warnings.push(`date « ${it.fields.limite} » non comprise : sans échéance`);
+      }
+    }
+    if (it.kind === 'habitude') it.details.push(goalFreq(toPerWeek(it.fields.fois)));
+    if (it.kind === 'film') {
+      const m = toMediaFields(it);
+      it.details.push(m.kind === 'serie' ? 'Série' : 'Film', MEDIA_STATUS[m.status].label);
+      if (m.rating) it.details.push(`${m.rating}/5`);
+      if (mediaProgress(m)) it.details.push(mediaProgress(m));
+    }
     if (it.kind === 'seance') {
       const exos = ch.filter((c) => c.kind === 'exo');
       it.details.push(`${exos.length} exercice${exos.length > 1 ? 's' : ''}`);
@@ -619,6 +678,22 @@ const toPlace = (v: string | undefined, name: string): PantryPlace => {
   if (s.startsWith('placard') || s.startsWith('cellier') || s.startsWith('epicerie')) return 'placard';
   return placeForRayon(guessRayon(name));
 };
+
+const toPerWeek = (v?: string) => Math.min(7, Math.max(1, parseInt(v ?? '', 10) || 3));
+function toMediaFields(it: ImportItem) {
+  const f = it.fields;
+  const typ = normalize(f.type ?? '');
+  const st = normalize(f.statut ?? '').replace(/[\s-]/g, '_');
+  const status: MediaStatus = st.startsWith('vu') || st === 'termine' ? 'vu' : st.startsWith('en_cours') || st === 'commence' ? 'en_cours' : 'a_voir';
+  const num = (v?: string) => (parseInt(v ?? '', 10) > 0 ? parseInt(v!, 10) : null);
+  const rating = num(f.note);
+  return blankMedia({
+    title: it.title.trim(), kind: /serie|series/.test(typ) ? 'serie' : 'film', status, year: num(f.annee),
+    genres: (f.genres ?? f.genre ?? '').split(',').map((g) => g.trim()).filter(Boolean),
+    season: num(f.saison), episode: num(f.episode), rating: rating ? Math.min(5, rating) : null,
+    watchedOn: f.vu ? parseDate(f.vu) : null, review: f.avis, platform: f.plateforme,
+  });
+}
 
 function toStatus(v?: string): ProjectStatus {
   const s = normalize(v ?? '').replace(/[\s-]/g, '_');
@@ -770,6 +845,22 @@ export async function applyImport(items: ImportItem[]): Promise<number> {
           deadline: f.limite ? parseDate(f.limite) : null, nextAction: f.prochaine, nextActionDate: f.prochainedate ? parseDate(f.prochainedate) : null,
           reference: f.reference, contact: f.contact, notes: f.note, docs,
         }));
+        break;
+      }
+      case 'objectif': {
+        const steps = (it.children ?? []).filter((c) => c.kind === 'etape').map((c) => ({ id: newId(), text: c.title.trim(), done: false }));
+        await saveGoal(blankGoal({
+          kind: 'projet', title: it.title.trim(), emoji: f.emoji?.trim() || '🎯', area: normalize(f.domaine ?? '') === 'pro' ? 'pro' : 'perso',
+          deadline: f.limite ? parseDate(f.limite) : null, steps, projectId: projId(f.projet), note: f.note,
+        }));
+        break;
+      }
+      case 'habitude': {
+        await saveGoal(blankGoal({ kind: 'habitude', title: it.title.trim(), emoji: f.emoji?.trim() || '🌱', area: normalize(f.domaine ?? '') === 'pro' ? 'pro' : 'perso', perWeek: toPerWeek(f.fois), note: f.note }));
+        break;
+      }
+      case 'film': {
+        await saveMedia(toMediaFields(it));
         break;
       }
       case 'seance': {

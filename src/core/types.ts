@@ -701,3 +701,91 @@ export interface AdProcedure {
   createdAt: string;
   updatedAt: string;
 }
+
+/* ---------------- Ajouts personnels (étape 10) ---------------- */
+
+/** Une citation ajoutée par moi (les citations intégrées sont dans le code). */
+export interface Quote {
+  id: string;
+  text: string;
+  film: string;
+  year?: number | null;
+  who?: string;
+  createdAt: string;
+}
+
+export type GoalKind = 'projet' | 'habitude';
+export type GoalStatus = 'en_cours' | 'atteint' | 'abandonne' | 'en_pause';
+
+export interface GoalStep {
+  id: string;
+  text: string;
+  done: boolean;
+  doneOn?: string | null;
+}
+
+export interface Objective {
+  id: string;
+  kind: GoalKind;
+  title: string;
+  area: 'perso' | 'pro';
+  emoji: string;
+  status: GoalStatus;
+  /** Projet à terminer. */
+  deadline?: string | null;
+  steps: GoalStep[];
+  /** Habitude : nombre de fois par semaine (7 = tous les jours). */
+  perWeek?: number;
+  /** Habitude : jours cochés (AAAA-MM-JJ). */
+  days: string[];
+  /** Liens vers un projet et des tâches. */
+  projectId?: string | null;
+  taskIds: string[];
+  note?: string;
+  history: { date: string; text: string }[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Des règles : début et fin. */
+export interface Period {
+  id: string;
+  start: string;
+  end?: string | null;
+  createdAt: string;
+}
+
+/** Suivi d'un jour du cycle. */
+export interface CycleDay {
+  date: string;
+  /** 0 aucun, 1 léger, 2 moyen, 3 abondant. */
+  flow?: number | null;
+  /** 0 aucune, 1 légère, 2 moyenne, 3 forte. */
+  pain?: number | null;
+  mood?: string | null;
+  symptoms: string[];
+  note?: string;
+}
+
+export type MediaKind = 'film' | 'serie';
+export type MediaStatus = 'a_voir' | 'en_cours' | 'vu';
+
+export interface Media {
+  id: string;
+  kind: MediaKind;
+  title: string;
+  status: MediaStatus;
+  year?: number | null;
+  genres: string[];
+  season?: number | null;
+  episode?: number | null;
+  /** Note de 1 à 5. */
+  rating?: number | null;
+  review?: string;
+  watchedOn?: string | null;
+  favorite?: boolean;
+  posterId?: string | null;
+  platform?: string;
+  createdAt: string;
+  updatedAt: string;
+}

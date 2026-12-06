@@ -31,6 +31,7 @@ export async function deleteFilesIfUnused(ids: string[]): Promise<void> {
     a.fileIds.forEach((f) => used.add(f));
     a.docs.forEach((d) => d.fileId && used.add(d.fileId));
   });
+  await db.media.each((m) => m.posterId && used.add(m.posterId));
   const toDelete = ids.filter((id) => !used.has(id));
   if (toDelete.length) await db.files.bulkDelete(toDelete);
 }

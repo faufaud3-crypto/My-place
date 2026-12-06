@@ -16,6 +16,7 @@ import { EventItem } from './EventItem';
 import { QuickAdd } from './QuickAdd';
 import { useSheets } from './useSheets';
 import { isActive, useProjectList } from '../projets/logic';
+import { markOf, useCycle } from '../cycle/logic';
 
 type View = 'jour' | 'semaine' | 'mois' | 'liste';
 const VIEWS: { id: View; label: string }[] = [
@@ -313,6 +314,8 @@ function MonthView({
   const cells = [];
   for (let d = from; d <= to; d = shift(d, 1)) cells.push(d);
   const t0 = today();
+  const cycle = useCycle();
+  const showCycle = !!cycle?.prefs.showInCalendar;
   return (
     <>
       <NavRow
@@ -330,10 +333,11 @@ function MonthView({
         {cells.map((d) => {
           const ds = dots(d);
           const out = parseISO(d).getMonth() !== month.getMonth();
+          const cm = showCycle && cycle ? markOf(d, cycle, t0) : null;
           return (
             <button
               key={d}
-              className={`month-cell ${out ? 'out' : ''} ${d === t0 ? 'today' : ''} ${d === day ? 'sel' : ''}`}
+              className={`month-cell ${out ? 'out' : ''} ${d === t0 ? 'today' : ''} ${d === day ? 'sel' : ''} ${cm ? 'cyc-' + cm : ''}`}
               onClick={() => setDay(d)}
               aria-label={jourLong(d)}
             >

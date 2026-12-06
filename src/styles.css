@@ -820,3 +820,84 @@ body { isolation: isolate; }
 .ad-log-add input[type=date] { width: 132px; flex: none; }
 .ad-log { display: flex; gap: 8px; align-items: baseline; font-size: 14px; padding: 6px 4px; border-top: 1px solid var(--border); }
 .ad-log strong { white-space: nowrap; font-size: 13px; }
+
+/* ---------- Étape 10 : citations, objectifs ---------- */
+.qt-text { margin: 0; font-family: var(--font-title, inherit); font-style: italic; line-height: 1.4; }
+.qt-big { font-size: 21px; margin: 6px 0 10px; }
+.qt-widget .qt-text { font-size: 17px; margin: 4px 2px 6px; }
+.qt-today { margin-bottom: 14px; }
+.qt-row { align-items: flex-start; }
+.qt-actions { display: flex; flex-direction: column; }
+.qt-actions .icon-btn[aria-pressed='true'], .qt-widget .icon-btn[aria-pressed='true'], .qt-today .icon-btn[aria-pressed='true'] { color: var(--accent); }
+.gl-habit { display: flex; align-items: center; gap: 10px; width: 100%; }
+.gl-habit-wrap { cursor: pointer; }
+.widget .gl-habit { padding: 8px 2px; border-top: 1px solid var(--border); }
+.widget .gl-habit:first-of-type { border-top: 0; }
+.gl-streak { color: var(--primary); font-weight: 600; }
+.gl-week { display: flex; gap: 5px; margin-top: 8px; }
+.gl-dot { width: 30px; height: 30px; border-radius: 50%; border: 1.5px solid var(--border); background: var(--surface); font: inherit; font-size: 12px; font-weight: 700; color: var(--text-soft); padding: 0; }
+.gl-dot.on { background: var(--primary); border-color: var(--primary); color: #fff; }
+.gl-dot.today { border-color: var(--primary); }
+.gl-dot:disabled { opacity: 0.4; }
+.gl-today { width: 46px; height: 46px; border-radius: 50%; border: 2px solid var(--border); background: var(--surface); color: transparent; display: grid; place-items: center; flex: none; }
+.gl-today.on { background: var(--primary); border-color: var(--primary); color: #fff; }
+.gl-card { display: block; width: 100%; text-align: left; font: inherit; color: inherit; border: 0; margin-bottom: 10px; }
+.gl-emoji { font-size: 22px; }
+.gl-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; text-align: center; }
+.gl-head { font-size: 12px; font-weight: 700; color: var(--text-soft); }
+.gl-day { aspect-ratio: 1; border-radius: 10px; border: 1.5px solid var(--border); background: var(--surface); font: inherit; font-size: 13px; color: var(--text-soft); padding: 0; }
+.gl-day.on { background: var(--primary); border-color: var(--primary); color: #fff; }
+.gl-day.today { border-color: var(--primary); }
+.gl-day:disabled { opacity: 0.35; }
+.gl-step { display: flex; align-items: center; gap: 4px; }
+.gl-step .check { flex: none; }
+.gl-task { display: flex; align-items: center; gap: 6px; padding: 4px 0; font-size: 15px; }
+.gl-history { margin: 8px 0; }
+.gl-widget-goal { display: flex; align-items: center; gap: 8px; padding: 10px 12px; margin-top: 8px; border-radius: var(--radius-sm); background: var(--surface-2); color: var(--text); text-decoration: none; }
+
+/* ---------- Étape 10 : cycle ---------- */
+.cy-today { margin-bottom: 6px; }
+.cy-big { display: block; font-size: 20px; margin: 2px 0; }
+.cy-disclaimer { display: flex; gap: 6px; align-items: flex-start; font-size: 12.5px; color: var(--text-soft); margin: 0 6px 14px; line-height: 1.35; }
+.cy-disclaimer svg { flex: none; margin-top: 2px; }
+.cy-cell.cy-regles { background: #E8A3C4; color: #4a1a33; }
+.cy-cell.cy-regles .num { font-weight: 800; }
+.cy-cell.cy-prevu { box-shadow: inset 0 0 0 2px #E8A3C4; border-radius: 12px; }
+.cy-cell.cy-fertile { background: color-mix(in srgb, #B9A7D6 35%, transparent); }
+.cy-cell.cy-ovulation { background: #B9A7D6; color: #2c1e45; }
+.cy-cell .dots i { background: var(--primary); }
+.cy-legend { flex-wrap: wrap; gap: 6px 12px; font-size: 12px; margin: -4px 0 4px; }
+.cy-legend i { width: 12px; height: 12px; border-radius: 4px; display: inline-block; margin-right: 4px; vertical-align: -1px; }
+.cy-legend i.cy-regles { background: #E8A3C4; }
+.cy-legend i.cy-prevu { box-shadow: inset 0 0 0 2px #E8A3C4; }
+.cy-legend i.cy-fertile { background: color-mix(in srgb, #B9A7D6 35%, transparent); }
+.cy-legend i.cy-ovulation { background: #B9A7D6; }
+.month-cell.cyc-regles .num { text-decoration: underline 2px #E8A3C4; text-underline-offset: 3px; }
+.month-cell.cyc-prevu .num { text-decoration: underline dotted 2px #E8A3C4; text-underline-offset: 3px; }
+.month-cell.cyc-fertile .num, .month-cell.cyc-ovulation .num { text-decoration: underline 2px #B9A7D6; text-underline-offset: 3px; }
+.cy-reg { font-size: 20px; }
+
+/* ---------- Étape 10 : films & séries ---------- */
+.fm-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 10px; }
+.fm-card { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.fm-open { position: relative; display: flex; flex-direction: column; gap: 3px; text-align: left; background: none; border: 0; padding: 0; color: inherit; font: inherit; min-width: 0; }
+.fm-poster { aspect-ratio: 2 / 3; width: 100%; border-radius: 12px; overflow: hidden; background: linear-gradient(160deg, var(--primary-soft), var(--surface-2)); box-shadow: var(--shadow); }
+.fm-poster img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.fm-poster-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; height: 100%; padding: 6px; text-align: center; }
+.fm-poster-empty span { font-size: 28px; }
+.fm-poster-empty small { font-size: 11px; color: var(--text-soft); line-height: 1.2; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
+.fm-fav { position: absolute; top: 6px; right: 6px; background: var(--surface); color: #e0567f; border-radius: 999px; width: 22px; height: 22px; display: grid; place-items: center; font-size: 13px; box-shadow: var(--shadow); }
+.fm-title { font-weight: 700; font-size: 13.5px; line-height: 1.2; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.fm-meta { font-size: 11.5px; color: var(--text-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fm-next { padding: 6px 4px; font-size: 12.5px; }
+.fm-sheet-top { display: flex; gap: 14px; align-items: flex-start; margin: 10px 0; }
+.fm-sheet-poster { width: 96px; flex: none; display: flex; flex-direction: column; gap: 4px; }
+.fm-stars { display: flex; gap: 4px; }
+.fm-stars button { background: none; border: 0; font-size: 30px; line-height: 1; color: var(--surface-2); padding: 2px; }
+.fm-stars button.on { color: #f2b544; }
+.fm-genre { display: grid; grid-template-columns: 110px 1fr 24px; align-items: center; gap: 8px; margin: 6px 0; font-size: 14px; }
+.fm-genre strong { text-align: right; }
+.fm-w-row { gap: 8px; padding: 5px 2px; }
+.fm-w-row a { color: inherit; text-decoration: none; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fm-sheet-poster .link-btn { display: inline-flex; align-items: center; gap: 3px; font-size: 13px; white-space: nowrap; padding: 4px 0; }
+.fm-sheet-poster .icon-btn { width: 28px; height: 28px; }
