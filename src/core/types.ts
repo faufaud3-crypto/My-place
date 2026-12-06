@@ -655,3 +655,49 @@ export interface SpSession {
   createdAt: string;
   updatedAt: string;
 }
+
+/* ---------------- Administratif (étape 9) ---------------- */
+
+export type AdStatus = 'a_faire' | 'en_cours' | 'en_attente' | 'termine';
+export type AdDocState = 'manquant' | 'pret' | 'envoye';
+
+/** Un document nécessaire pour une démarche. */
+export interface AdDoc {
+  id: string;
+  name: string;
+  state: AdDocState;
+  sentOn?: string | null;
+  /** Le fichier correspondant (scan, photo, PDF), facultatif. */
+  fileId?: string | null;
+}
+
+/** Une ligne du journal (appel, courrier, réponse…). */
+export interface AdLog {
+  id: string;
+  date: string;
+  text: string;
+}
+
+export interface AdProcedure {
+  id: string;
+  name: string;
+  organisme?: string;
+  category: string;
+  /** Date de création de la démarche. */
+  createdOn: string;
+  status: AdStatus;
+  deadline?: string | null;
+  nextAction?: string;
+  nextActionDate?: string | null;
+  /** N° de dossier, de client, référence. */
+  reference?: string;
+  /** Téléphone, e-mail, site, adresse. */
+  contact?: string;
+  docs: AdDoc[];
+  notes?: string;
+  fileIds: string[];
+  log: AdLog[];
+  closedOn?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}

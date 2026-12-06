@@ -21,12 +21,16 @@ export function useFileUrl(id: string | undefined): { url: string | null; type: 
   return state;
 }
 
-/** Supprime les fichiers qui ne sont plus utilisés par aucune tâche ni idée. */
+/** Supprime les fichiers qui ne sont plus utilisés par aucune tâche, idée ni démarche. */
 export async function deleteFilesIfUnused(ids: string[]): Promise<void> {
   if (!ids.length) return;
   const used = new Set<string>();
   await db.tasks.each((t) => t.fileIds?.forEach((f) => used.add(f)));
   await db.ideas.each((i) => i.fileIds.forEach((f) => used.add(f)));
+  await db.adProcedures.each((a) => {
+    a.fileIds.forEach((f) => used.add(f));
+    a.docs.forEach((d) => d.fileId && used.add(d.fileId));
+  });
   const toDelete = ids.filter((id) => !used.has(id));
   if (toDelete.length) await db.files.bulkDelete(toDelete);
 }

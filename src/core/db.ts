@@ -2,7 +2,7 @@ import Dexie, { type Table } from 'dexie';
 import type {
   CalEvent, Category, Chore, ChoreLog, ChoreSlot, HouseProduct, Idea, Project, ProjectEntry, ProjectLog, Promo, Review, Room, Sale,
   ShoppingItem, Task, BudgetCategory, Transaction, Recurring, SpecialBudget, Food, Recipe, PantryItem, Meal, Receipt, TkAccount, TkContent, TkAccountStats,
-  SpExercise, SpWorkout, SpProgram, SpSession,
+  SpExercise, SpWorkout, SpProgram, SpSession, AdProcedure,
 } from './types';
 
 /** Petite table clé → valeur pour les réglages et infos de l'app. */
@@ -55,6 +55,7 @@ export class MyPlaceDB extends Dexie {
   spWorkouts!: Table<SpWorkout, string>;
   spPrograms!: Table<SpProgram, string>;
   spSessions!: Table<SpSession, string>;
+  adProcedures!: Table<AdProcedure, string>;
 
   constructor() {
     super('my-place');
@@ -127,6 +128,10 @@ export class MyPlaceDB extends Dexie {
       spWorkouts: 'id, name, updatedAt',
       spPrograms: 'id, order',
       spSessions: 'id, date, status, workoutId, programId',
+    });
+    // Étape 9 : administratif.
+    this.version(10).stores({
+      adProcedures: 'id, status, deadline, nextActionDate, updatedAt',
     });
   }
 }

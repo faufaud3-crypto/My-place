@@ -17,6 +17,8 @@ import type { SpExercise, SpProgram, TkStatus } from '../../core/types';
 import {
   EQUIPMENT, MUSCLES, WEEKDAY_NAMES, blankExercise, blankItem, blankProgram, blankWorkout, equipText, findExercise, getSportPrefs, itemLabel, progressOf, mainMetric, fmtMetric,
 } from '../sport/logic';
+import { AD_CATEGORIES, AD_STATUS, DOC_STATE, adCat, blankDoc, blankProcedure, deadlineLabel, isOpen as adIsOpen, saveProcedure, sortOpen } from '../admin/logic';
+import type { AdDocState, AdStatus } from '../../core/types';
 
 /* =====================================================================
  * Échange avec Claude par copier-coller. Rien ne quitte le téléphone tout
@@ -35,6 +37,7 @@ export interface SummaryOptions {
   repas?: boolean;
   tiktok?: boolean;
   sport?: boolean;
+  admin?: boolean;
 }
 
 export async function buildSummary(o: SummaryOptions): Promise<string> {
@@ -172,6 +175,22 @@ export async function buildSummary(o: SummaryOptions): Promise<string> {
     out.push(`Mon matériel : ${equipText(prefs.equipment)}`);
     out.push('');
   }
+  if (o.admin) {
+    const list = sortOpen((await db.adProcedures.toArray()).filter(adIsOpen));
+    out.push('DÉMARCHES ADMINISTRATIVES EN COURS');
+    out.push(
+      ...(list.length
+        ? list.map((a) => {
+            const missing = a.docs.filter((d) => d.state === 'manquant').map((d) => d.name);
+            const meta = [AD_STATUS[a.status].label, a.organisme, adCat(a.category).label, deadlineLabel(a, t0), a.nextAction && `prochaine action : ${a.nextAction}${a.nextActionDate ? ` (${jourCourt(a.nextActionDate)})` : ''}`, missing.length && `documents à rassembler : ${missing.join(', ')}`]
+              .filter(Boolean)
+              .join(' · ');
+            return `- ${a.name} — ${meta}`;
+          })
+        : ['- (aucune)']),
+    );
+    out.push('');
+  }
   out.push(`Mes catégories : ${cats.map((c) => c.name).join(', ')}`);
   return out.join('\n').trim();
 }
@@ -183,7 +202,7 @@ export async function buildInstructions(): Promise<string> {
     db.categories.orderBy('order').toArray(), db.projects.toArray(), db.rooms.orderBy('order').toArray(), db.recipes.toArray(), db.spExercises.toArray(), getSportPrefs(),
   ]);
   const active = projects.filter((p) => p.status !== 'archive').map((p) => p.name);
-  return `J’utilise une app d’organisation personnelle appelée My Place. Quand je te demande de m’aider à planifier (tâches, rendez-vous, ménage, idées, projets, repas, recettes, courses, vidéos TikTok, séances de sport) ou de lire un ticket de caisse, termine ta réponse par un bloc à copier que l’app sait lire, en respectant exactement ce format :
+  return `J’utilise une app d’organisation personnelle appelée My Place. Quand je te demande de m’aider à planifier (tâches, rendez-vous, ménage, idées, projets, repas, recettes, courses, vidéos TikTok, séances de sport, démarches administratives) ou de lire un ticket de caisse, termine ta réponse par un bloc à copier que l’app sait lire, en respectant exactement ce format :
 
 #MYPLACE
 TACHE | titre | date=2026-12-08 | categorie=Pro | priorite=haute | duree=30 | projet=Nom du projet | repeter=semaine | note=…
@@ -204,6 +223,8 @@ TIKTOK | titre | categorie=dessins animés | sujet=Totally Spies | annee=2002 | 
 SCRIPT | une ligne du script
 SEANCE | nom de la séance | emoji=🍑 | programme=Nom du programme | jours=lundi, jeudi
 EXO | nom de l’exercice | series=3 | reps=12 | charge=8 | repos=60 | zone=fessiers | materiel=haltères
+DEMARCHE | nom | organisme=… | categorie=impots | statut=a_faire | limite=2027-03-31 | prochaine=prochaine action | prochainedate=2026-12-15 | reference=… | note=…
+DOCUMENT | nom du document | etat=manquant
 #FIN
 
 Règles :
@@ -232,6 +253,11 @@ Sport :
 - Si l’exercice existe dans ma bibliothèque, écris son nom exact. Sinon, précise zone = ${MUSCLES.map((m) => m.id).join(', ')} et materiel = ${EQUIPMENT.map((e) => e.label.toLowerCase()).join(', ')} (rien = poids du corps).
 - programme et jours sont facultatifs : ils rangent la séance dans un programme, sur ces jours de la semaine.
 
+Démarches administratives :
+- categorie = ${AD_CATEGORIES.map((c) => c.id).join(', ')}. statut = a_faire, en_cours, en_attente ou termine.
+- limite = la date limite. Les lignes DOCUMENT (documents nécessaires) suivent directement leur DEMARCHE ; etat = manquant, pret ou envoye.
+- Je vis en Suisse (et j’ai aussi parfois des démarches en France) : ne donne une date limite officielle que si tu en es sûr, sinon laisse-la vide.
+
 Tickets de caisse (quand je t’envoie la photo ou la capture d’un ticket) :
 - Une ligne TICKET (magasin = Lidl ou Leclerc), puis une ligne ARTICLE par produit, juste en dessous.
 - total = le montant final après les bons de réduction : « Ton Prix Lidl » chez Lidl, « Reste à payer » chez Leclerc (même si une partie est payée avec le bon d’achat de la carte).
@@ -253,8 +279,8 @@ Mes exercices : ${exercises.map((e) => e.name).sort((a, b) => a.localeCompare(b,
 
 /* ---------------- 3. Lecture d'un texte venant de Claude ---------------- */
 
-export type ImportKind = 'tache' | 'rdv' | 'idee' | 'projet' | 'menage' | 'courses' | 'categorie' | 'repas' | 'recette' | 'placard' | 'ticket' | 'tiktok' | 'seance';
-type ChildKind = 'ingredient' | 'etape' | 'article' | 'script' | 'exo';
+export type ImportKind = 'tache' | 'rdv' | 'idee' | 'projet' | 'menage' | 'courses' | 'categorie' | 'repas' | 'recette' | 'placard' | 'ticket' | 'tiktok' | 'seance' | 'demarche';
+type ChildKind = 'ingredient' | 'etape' | 'article' | 'script' | 'exo' | 'document';
 
 export interface ImportItem {
   key: string;
@@ -273,10 +299,10 @@ export interface ImportItem {
 
 export const KIND_LABEL: Record<ImportKind, string> = {
   tache: 'Tâche', rdv: 'Rendez-vous', idee: 'Idée', projet: 'Projet', menage: 'Tâche ménagère', courses: 'Courses', categorie: 'Catégorie',
-  repas: 'Repas', recette: 'Recette', placard: 'Placards', ticket: 'Ticket', tiktok: 'TikTok', seance: 'Séance de sport',
+  repas: 'Repas', recette: 'Recette', placard: 'Placards', ticket: 'Ticket', tiktok: 'TikTok', seance: 'Séance de sport', demarche: 'Démarche',
 };
 
-const CHILD_KINDS: Record<string, ChildKind> = { ingredient: 'ingredient', ingredients: 'ingredient', etape: 'etape', step: 'etape', article: 'article', ligne: 'article', script: 'script', exo: 'exo', exercice: 'exo', exercise: 'exo' };
+const CHILD_KINDS: Record<string, ChildKind> = { ingredient: 'ingredient', ingredients: 'ingredient', etape: 'etape', step: 'etape', article: 'article', ligne: 'article', script: 'script', exo: 'exo', exercice: 'exo', exercise: 'exo', document: 'document', doc: 'document', piece: 'document' };
 
 const KINDS: Record<string, ImportKind> = {
   tache: 'tache', taches: 'tache', task: 'tache', todo: 'tache',
@@ -292,6 +318,7 @@ const KINDS: Record<string, ImportKind> = {
   ticket: 'ticket', receipt: 'ticket',
   tiktok: 'tiktok', video: 'tiktok', contenu: 'tiktok',
   seance: 'seance', workout: 'seance', entrainement: 'seance',
+  demarche: 'demarche', administratif: 'demarche', dossier: 'demarche',
 };
 
 /** Accepte « 2026-12-08 », « 08.12.2026 », « 8/12/2026 », « aujourd'hui », « demain ». */
@@ -339,7 +366,7 @@ export function parseImport(
       const parent = items[items.length - 1];
       const ok =
         parent &&
-        ((child === 'article' && parent.kind === 'ticket') || (child === 'script' && parent.kind === 'tiktok') || (child === 'exo' && parent.kind === 'seance') || ((child === 'ingredient' || child === 'etape') && parent.kind === 'recette'));
+        ((child === 'article' && parent.kind === 'ticket') || (child === 'script' && parent.kind === 'tiktok') || (child === 'exo' && parent.kind === 'seance') || (child === 'document' && parent.kind === 'demarche') || ((child === 'ingredient' || child === 'etape') && parent.kind === 'recette'));
       if (!ok) {
         ignored.push(raw.trim());
         continue;
@@ -468,6 +495,19 @@ export function parseImport(
       it.details.push(`${ni} ingrédient${ni > 1 ? 's' : ''}`, `${ns} étape${ns > 1 ? 's' : ''}`);
     }
     if (it.kind === 'tiktok' && ch.length) it.details.push(`script de ${ch.length} ligne${ch.length > 1 ? 's' : ''}`);
+    if (it.kind === 'demarche') {
+      const ff = it.fields;
+      it.details.push(AD_STATUS[toAdStatus(ff.statut)].label, adCat(toAdCat(ff.categorie)).label);
+      if (ff.organisme) it.details.push(ff.organisme);
+      if (ff.limite) {
+        const dl = parseDate(ff.limite);
+        if (dl) it.details.push(`date limite ${jourCourt(dl)}`);
+        else it.warnings.push(`date limite « ${ff.limite} » non comprise : sans date limite`);
+      }
+      if (ff.prochaine) it.details.push(`→ ${ff.prochaine}`);
+      const docs = ch.filter((c) => c.kind === 'document');
+      if (docs.length) it.details.push(`${docs.length} document${docs.length > 1 ? 's' : ''}`);
+    }
     if (it.kind === 'seance') {
       const exos = ch.filter((c) => c.kind === 'exo');
       it.details.push(`${exos.length} exercice${exos.length > 1 ? 's' : ''}`);
@@ -515,6 +555,22 @@ const toTkStatus = (v?: string): TkStatus => {
   if (s.startsWith('a_mont') || s.startsWith('mont')) return 'a_monter';
   if (s.startsWith('pret')) return 'pret';
   return 'idee';
+};
+const toAdStatus = (v?: string): AdStatus => {
+  const s = normalize(v ?? '').replace(/[\s-]/g, '_');
+  if (s.startsWith('en_c') || s === 'encours') return 'en_cours';
+  if (s.startsWith('en_a') || s.startsWith('attente')) return 'en_attente';
+  if (s.startsWith('termin') || s === 'fini' || s === 'fait') return 'termine';
+  return 'a_faire';
+};
+const toAdCat = (v?: string): string => {
+  const s = normalize(v ?? '');
+  const c = AD_CATEGORIES.find((x) => x.id === s || normalize(x.label) === s || normalize(x.label).startsWith(s.slice(0, 5)));
+  return c?.id ?? 'autre';
+};
+const toDocState = (v?: string): AdDocState => {
+  const s = normalize(v ?? '');
+  return (Object.keys(DOC_STATE) as AdDocState[]).find((k) => s.startsWith(k.slice(0, 4))) ?? (s.startsWith('pre') ? 'pret' : 'manquant');
 };
 const toWeekdays = (v: string): number[] => {
   const out = new Set<number>();
@@ -701,6 +757,18 @@ export async function applyImport(items: ImportItem[]): Promise<number> {
           description: f.description, status: toTkStatus(f.statut), date: date, notes: f.note,
           accountIds: acc ? [acc.id] : accounts.length === 1 ? [accounts[0].id] : [],
           script: (it.children ?? []).filter((c) => c.kind === 'script').map((c) => c.title).join('\n') || undefined,
+        }));
+        break;
+      }
+      case 'demarche': {
+        const docs = (it.children ?? []).filter((c) => c.kind === 'document').map((c) => {
+          const st = toDocState(c.fields.etat);
+          return blankDoc(c.title.trim(), { state: st, sentOn: st === 'envoye' ? today() : null });
+        });
+        await saveProcedure(blankProcedure({
+          name: it.title.trim(), organisme: f.organisme, category: toAdCat(f.categorie), status: toAdStatus(f.statut),
+          deadline: f.limite ? parseDate(f.limite) : null, nextAction: f.prochaine, nextActionDate: f.prochainedate ? parseDate(f.prochainedate) : null,
+          reference: f.reference, contact: f.contact, notes: f.note, docs,
         }));
         break;
       }

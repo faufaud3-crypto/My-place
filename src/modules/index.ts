@@ -20,6 +20,8 @@ import { TIKTOK_WIDGETS } from './tiktok/widgets';
 import { tiktokSearch } from './tiktok/search';
 import { SPORT_WIDGETS } from './sport/widgets';
 import { sportSearch } from './sport/search';
+import { ADMIN_WIDGETS } from './admin/widgets';
+import { adminSearch } from './admin/search';
 
 export const MODULES: ModuleDef[] = [
   { id: 'accueil', title: "Aujourd'hui", icon: Sun, path: '/', group: 'Quotidien', page: lazy(() => import('./accueil/AccueilPage')) },
@@ -51,7 +53,10 @@ export const MODULES: ModuleDef[] = [
     id: 'repas', title: 'Repas & Courses', icon: UtensilsCrossed, path: '/repas', group: 'Foyer',
     page: lazy(() => import('./repas/RepasPage')), widgets: REPAS_WIDGETS, search: [recipeSearch, pantrySearch, foodSearch],
   },
-  { id: 'admin', title: 'Administratif', icon: FileText, path: '/administratif', group: 'Foyer', plannedStep: 9 },
+  {
+    id: 'admin', title: 'Administratif', icon: FileText, path: '/administratif', group: 'Foyer',
+    page: lazy(() => import('./admin/AdminPage')), widgets: ADMIN_WIDGETS, search: [adminSearch],
+  },
   {
     id: 'sport', title: 'Sport', icon: Dumbbell, path: '/sport', group: 'Moi',
     page: lazy(() => import('./sport/SportPage')), widgets: SPORT_WIDGETS, search: [sportSearch],
