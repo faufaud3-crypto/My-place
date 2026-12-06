@@ -48,7 +48,10 @@ export function ShoppingSheet({ onClose }: { onClose: () => void }) {
             <div key={i.id} className="task">
               <CheckCircle done={false} label="Acheté" onClick={() => check(i.id, true)} />
               <div className="grow">
-                <div className="task-title">{i.name}</div>
+                <div className="task-title">
+                  {i.name}
+                  {i.quantity ? <span className="hint"> × {i.quantity}</span> : null}
+                </div>
                 {i.source === 'menage' && <div className="task-meta"><span>Produit ménager</span></div>}
               </div>
               <button className="icon-btn" aria-label="Retirer" onClick={() => removeShopping(i)}>

@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { Download, Upload, ShieldCheck, Trash2, Tags, ChevronRight } from 'lucide-react';
+import { Download, Upload, ShieldCheck, Trash2, Tags, ChevronRight, Palette, MessageCircleHeart } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useToast } from '../../components/Toast';
-import { THEMES } from '../../core/theme/themes';
-import { updateSettings, useSettings, useLastBackup, type ColorMode } from '../../core/settings';
+import { useLastBackup } from '../../core/settings';
 import {
   createBackup, markBackupDone, readBackup, restoreBackup, type BackupSummary,
 } from '../../core/backup';
@@ -14,54 +13,31 @@ import { dateHeure, dateLongue } from '../../core/format';
 import { Sheet } from '../../components/Sheet';
 import { BackLink } from '../../components/BackLink';
 
-const MODES: { id: ColorMode; label: string }[] = [
-  { id: 'clair', label: 'Clair' },
-  { id: 'sombre', label: 'Sombre' },
-  { id: 'auto', label: 'Auto' },
-];
-
 function ApparenceSection() {
-  const s = useSettings();
   return (
     <section>
       <h2 className="section-title">Apparence</h2>
-      <div className="theme-grid">
-        {THEMES.map((t) => (
-          <button
-            key={t.id}
-            className={`theme-swatch ${s.theme === t.id ? 'selected' : ''}`}
-            style={{ background: t.light.bg, color: t.light.text }}
-            onClick={() => updateSettings({ theme: t.id })}
-            aria-pressed={s.theme === t.id}
-          >
-            <div className="theme-strip">
-              {t.swatches.map((c) => (
-                <span key={c} style={{ background: c }} />
-              ))}
-            </div>
-            <strong style={{ fontSize: 15, color: t.light.text }}>{t.name}</strong>
-          </button>
-        ))}
-      </div>
-      <div className="card" style={{ marginTop: 12 }}>
-        <div style={{ marginBottom: 8 }}>Mode</div>
-        <div className="segmented" role="radiogroup" aria-label="Mode clair ou sombre">
-          {MODES.map((m) => (
-            <button
-              key={m.id}
-              role="radio"
-              aria-checked={s.mode === m.id}
-              className={s.mode === m.id ? 'on' : ''}
-              onClick={() => updateSettings({ mode: m.id })}
-            >
-              {m.label}
-            </button>
-          ))}
-        </div>
-        <p className="muted small" style={{ margin: '8px 0 0' }}>
-          « Auto » suit le réglage de ton iPhone. Tu pourras aussi créer tes propres couleurs, fonds,
-          polices et stickers à l'étape 5.
-        </p>
+      <div className="list">
+        <Link to="/personnalisation" className="list-item">
+          <span className="list-icon">
+            <Palette size={20} />
+          </span>
+          <span className="grow">
+            Personnalisation
+            <div className="hint">Thème, couleurs, polices, fond d’écran, stickers, icônes</div>
+          </span>
+          <ChevronRight size={18} className="chev" />
+        </Link>
+        <Link to="/claude" className="list-item">
+          <span className="list-icon alt">
+            <MessageCircleHeart size={20} />
+          </span>
+          <span className="grow">
+            Échanger avec Claude
+            <div className="hint">Copier un résumé, importer une réponse</div>
+          </span>
+          <ChevronRight size={18} className="chev" />
+        </Link>
       </div>
     </section>
   );

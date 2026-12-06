@@ -1,7 +1,7 @@
 import { lazy } from 'react';
 import {
   Sun, CalendarDays, Lightbulb, FolderHeart, Home, Wallet, UtensilsCrossed, Clapperboard,
-  Dumbbell, FileText, Target, Moon, Film, Quote, Settings,
+  Dumbbell, FileText, Target, Moon, Film, Quote, Settings, Palette, MessageCircleHeart,
 } from 'lucide-react';
 import type { ModuleDef } from '../core/modules';
 import { TASK_WIDGETS } from './taches/widgets';
@@ -45,6 +45,8 @@ export const MODULES: ModuleDef[] = [
   { id: 'cycle', title: 'Cycle', icon: Moon, path: '/cycle', group: 'Moi', plannedStep: 10 },
   { id: 'films', title: 'Films & séries', icon: Film, path: '/films', group: 'Moi', plannedStep: 10 },
   { id: 'citations', title: 'Citations de films', icon: Quote, path: '/citations', group: 'Moi', plannedStep: 10 },
+  { id: 'personnalisation', title: 'Personnalisation', icon: Palette, path: '/personnalisation', group: 'App', page: lazy(() => import('./personnalisation/PersonnalisationPage')) },
+  { id: 'claude', title: 'Échanger avec Claude', icon: MessageCircleHeart, path: '/claude', group: 'App', page: lazy(() => import('./claude/ClaudePage')) },
   { id: 'reglages', title: 'Réglages', icon: Settings, path: '/reglages', group: 'App', page: lazy(() => import('./reglages/ReglagesPage')) },
 ];
 

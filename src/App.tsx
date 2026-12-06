@@ -5,6 +5,7 @@ import MenuPage from './modules/menu/MenuPage';
 import ComingSoonPage from './modules/menu/ComingSoonPage';
 import { BottomNav } from './layout/BottomNav';
 import { UpdatePrompt } from './components/UpdatePrompt';
+import { WallpaperLayer } from './components/Decor';
 import { useApplyTheme } from './core/theme/useApplyTheme';
 import { initStorage } from './core/storage';
 import { ToastProvider } from './components/Toast';
@@ -41,6 +42,7 @@ export default function App() {
       <ToastProvider>
       <ProjectsProvider>
       <ScrollToTop />
+      <WallpaperLayer />
       <main className="app">
         <Suspense fallback={null}>
           <Routes>

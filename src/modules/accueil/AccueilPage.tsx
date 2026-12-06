@@ -1,10 +1,11 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { CloudUpload, Leaf, Search, SlidersHorizontal } from 'lucide-react';
 import { MODULES } from '..';
 import { db } from '../../core/db';
-import { META_FIRST_LAUNCH, useLastBackup } from '../../core/settings';
+import { META_FIRST_LAUNCH, useLastBackup, useSettings } from '../../core/settings';
+import { StickerLayer } from '../../components/Decor';
 import { dateLongue, joursDepuis } from '../../core/format';
 import { resolveLayout, updateDashboard, useDashboard } from '../../core/dashboard';
 import { DashboardEditSheet } from './DashboardEditSheet';
@@ -43,16 +44,29 @@ export default function AccueilPage() {
   const now = new Date();
   const layout = useDashboard();
   const [editing, setEditing] = useState(false);
+  const [placing, setPlacing] = useState(false);
+  const { style } = useSettings();
+  const [params, setParams] = useSearchParams();
+  // Liens depuis « Personnalisation » : ?stickers=1 (placer) ou ?widgets=1 (organiser).
+  useEffect(() => {
+    if (params.get('stickers')) setPlacing(true);
+    if (params.get('widgets')) setEditing(true);
+    if ([...params.keys()].length) setParams({}, { replace: true });
+  }, [params, setParams]);
   if (!layout) return null;
   const { ordered, isVisible, options } = resolveLayout(ALL_WIDGETS, layout);
   const shown = ordered.filter((w) => isVisible(w) && (!layout.simplified || w.essential));
 
   return (
-    <>
+    <div className="home">
+      <StickerLayer editing={placing} onDone={() => setPlacing(false)} />
       <div className="page-head home-head">
         <div>
           <h1 className="today-date">{dateLongue(now)}</h1>
-          <p className="greeting">{salutation(now.getHours())} 🌸</p>
+          <p className="greeting">
+            {salutation(now.getHours())}
+            {style === 'decoratif' ? ' 🌸' : ''}
+          </p>
         </div>
         <div className="head-actions">
           <Link to="/recherche" className="icon-btn" aria-label="Rechercher">
@@ -85,6 +99,6 @@ export default function AccueilPage() {
       )}
 
       {editing && <DashboardEditSheet all={ALL_WIDGETS} layout={layout} onClose={() => setEditing(false)} />}
-    </>
+    </div>
   );
 }
