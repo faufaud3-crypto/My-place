@@ -500,3 +500,9 @@ input[type='date'].input, input[type='time'].input { min-width: 0; display: bloc
   background: var(--primary-soft); color: var(--primary); font-weight: 600; font-size: 14px; text-decoration: none;
 }
 .chips.days .chip { min-width: 46px; justify-content: center; padding: 0 10px; }
+.gauge { display: inline-block; width: 44px; height: 8px; border-radius: 999px; background: var(--border); overflow: hidden; flex: none; }
+.gauge > span { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--primary), var(--accent)); }
+.gauge.low > span { background: var(--accent); }
+.stepper .level { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 50px; }
+.stepper .level small { font-size: 12px; font-weight: 700; color: var(--text); }
+.level-row .gauge { width: 100%; flex: 1; height: 10px; }

@@ -250,12 +250,15 @@ export interface HouseProduct {
   id: string;
   name: string;
   category: string;
-  quantity: number;
-  unit?: string;
-  /** Seuil de réapprovisionnement : à ce niveau ou en dessous, « bientôt vide ». */
-  threshold: number;
+  /** Niveau restant, en % (100 = plein, 0 = vide). */
+  level: number;
+  /** En dessous de ce %, le produit est « bientôt vide ». */
+  alertAt: number;
   location: string;
   notes?: string;
+  /** Anciennes versions (quantité / seuil), converties automatiquement. */
+  quantity?: number;
+  threshold?: number;
   createdAt: string;
   updatedAt: string;
 }

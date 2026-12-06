@@ -20,9 +20,9 @@ export function ShoppingSheet({ onClose }: { onClose: () => void }) {
     if (value && item.productId) {
       const p = await db.products.get(item.productId);
       if (p)
-        toast(`Acheté ✓ Mettre « ${p.name} » à jour dans le stock ?`, {
-          label: '+1 au stock',
-          run: () => void db.products.update(p.id, { quantity: p.quantity + 1, updatedAt: nowIso() }),
+        toast(`Acheté ✓ « ${p.name} » est de nouveau plein ?`, {
+          label: 'Remettre à 100 %',
+          run: () => void db.products.update(p.id, { level: 100, updatedAt: nowIso() }),
         });
     }
   }

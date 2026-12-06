@@ -71,6 +71,17 @@ export class MyPlaceDB extends Dexie {
       products: 'id, category',
       shopping: 'id, productId, createdAt',
     });
+    // Produits : quantité + seuil remplacés par un niveau en % (plus simple).
+    this.version(5)
+      .stores({})
+      .upgrade((tx) =>
+        tx.table('products').toCollection().modify((p: Record<string, unknown>) => {
+          if (typeof p.level !== 'number') {
+            p.level = Number(p.quantity ?? 1) <= Number(p.threshold ?? 0) ? 25 : 100;
+            p.alertAt = 25;
+          }
+        }),
+      );
   }
 }
 
@@ -93,6 +104,13 @@ export async function ensureDefaults(): Promise<void> {
     await seedProjects();
     await setKV('seed.projects.v1', true);
   }
+  // Produits venant d'une ancienne sauvegarde (quantité / seuil) → niveau en %.
+  await db.products
+    .filter((p) => typeof p.level !== 'number')
+    .modify((p) => {
+      p.level = (p.quantity ?? 1) <= (p.threshold ?? 0) ? 25 : 100;
+      p.alertAt = 25;
+    });
   if (!(await db.kv.get('seed.maison.v1'))) {
     const { seedMaison } = await import('../modules/maison/seed');
     await seedMaison();

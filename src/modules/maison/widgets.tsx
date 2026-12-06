@@ -17,7 +17,7 @@ function MenageWidget({ options }: WidgetProps) {
   const meId = people[0]?.id ?? 'moi';
   const data = useLiveQuery(async () => {
     const [slots, chores, products] = await Promise.all([db.choreSlots.where('date').equals(t0).toArray(), db.chores.toArray(), db.products.toArray()]);
-    return { slots, chores, low: products.filter((p) => p.quantity <= p.threshold).length };
+    return { slots, chores, low: products.filter((p) => p.level <= p.alertAt).length };
   }, [t0]);
   if (!data) return null;
   const byId = new Map(data.chores.map((c) => [c.id, c]));

@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { Check, Minus, Plus, ShoppingBasket, Trash2 } from 'lucide-react';
 import { db, newId, nowIso } from '../../core/db';
 import type { HouseProduct } from '../../core/types';
-import { Field } from '../../components/Form';
+import { Chip, Field } from '../../components/Form';
 import { Sheet } from '../../components/Sheet';
 import { useToast } from '../../components/Toast';
 import { addToShopping, useShopping } from '../courses/logic';
@@ -11,11 +11,28 @@ import { addToShopping, useShopping } from '../courses/logic';
 export const PRODUCT_CATEGORIES = ['Nettoyants', 'Vaisselle', 'Lessive', 'Salle de bain', 'Papier & sacs', 'Entretien des sols', 'Accessoires'];
 export const PRODUCT_PLACES = ['Sous l’évier', 'Placard de la salle de bain', 'Buanderie', 'Placard de l’entrée', 'Cave'];
 
-export const isLow = (p: HouseProduct) => p.quantity <= p.threshold;
+export const isLow = (p: HouseProduct) => p.level <= p.alertAt;
+
+export const LEVELS = [
+  { v: 0, label: 'Vide' },
+  { v: 25, label: '¼' },
+  { v: 50, label: '½' },
+  { v: 75, label: '¾' },
+  { v: 100, label: 'Plein' },
+];
+export const ALERTS = [10, 25, 50];
+
+export function Gauge({ level, low }: { level: number; low: boolean }) {
+  return (
+    <span className={`gauge ${low ? 'low' : ''}`} aria-label={`Il en reste ${level} %`}>
+      <span style={{ width: `${level}%` }} />
+    </span>
+  );
+}
 
 export function blankProduct(partial: Partial<HouseProduct> = {}): HouseProduct {
   const now = nowIso();
-  return { id: newId(), name: '', category: '', quantity: 1, threshold: 0, location: '', createdAt: now, updatedAt: now, ...partial };
+  return { id: newId(), name: '', category: '', level: 100, alertAt: 25, location: '', createdAt: now, updatedAt: now, ...partial };
 }
 
 export function ProductsTab({ onOpen, onNew }: { onOpen: (p: HouseProduct) => void; onNew: () => void }) {
@@ -37,7 +54,7 @@ export function ProductsTab({ onOpen, onNew }: { onOpen: (p: HouseProduct) => vo
     toast(`${lowNotListed.length} produit${lowNotListed.length > 1 ? 's' : ''} ajouté${lowNotListed.length > 1 ? 's' : ''} à la liste de courses`);
   };
   const step = async (p: HouseProduct, delta: number) => {
-    await db.products.update(p.id, { quantity: Math.max(0, Math.round((p.quantity + delta) * 100) / 100), updatedAt: nowIso() });
+    await db.products.update(p.id, { level: Math.min(100, Math.max(0, Math.round((p.level + delta) / 25) * 25)), updatedAt: nowIso() });
   };
 
   if (products.length === 0)
@@ -84,14 +101,14 @@ export function ProductsTab({ onOpen, onNew }: { onOpen: (p: HouseProduct) => vo
                     </div>
                   </span>
                   <div className="stepper" onClick={(e) => e.stopPropagation()}>
-                    <button aria-label="Moins" onClick={() => step(p, -1)}>
+                    <button aria-label="Moins" onClick={() => step(p, -25)}>
                       <Minus size={16} />
                     </button>
-                    <span>
-                      {p.quantity}
-                      {p.unit ? <small> {p.unit}</small> : null}
+                    <span className="level">
+                      <Gauge level={p.level} low={isLow(p)} />
+                      <small>{p.level} %</small>
                     </span>
-                    <button aria-label="Plus" onClick={() => step(p, 1)}>
+                    <button aria-label="Plus" onClick={() => step(p, 25)}>
                       <Plus size={16} />
                     </button>
                   </div>
@@ -122,7 +139,6 @@ export function ProductSheet({ product, isNew, onClose }: { product: HouseProduc
   const set = (patch: Partial<HouseProduct>) => setD((x) => ({ ...x, ...patch }));
   const catList = [...new Set([...PRODUCT_CATEGORIES, ...existing.map((p) => p.category).filter(Boolean)])];
   const placeList = [...new Set([...PRODUCT_PLACES, ...existing.map((p) => p.location).filter(Boolean)])];
-  const num = (v: string) => Math.max(0, Number(v.replace(',', '.')) || 0);
 
   async function save() {
     await db.products.put({ ...d, name: d.name.trim(), category: d.category.trim(), location: d.location.trim(), updatedAt: nowIso() });
@@ -155,16 +171,38 @@ export function ProductSheet({ product, isNew, onClose }: { product: HouseProduc
           {catList.map((c) => <option key={c} value={c} />)}
         </datalist>
       </Field>
-      <div className="grid-2">
-        <Field label="Quantité restante">
-          <input className="input" inputMode="decimal" value={String(d.quantity)} onChange={(e) => set({ quantity: num(e.target.value) })} />
-        </Field>
-        <Field label="Unité (facultatif)">
-          <input className="input" value={d.unit ?? ''} onChange={(e) => set({ unit: e.target.value })} placeholder="flacon, rouleau…" />
-        </Field>
+      <div className="field">
+        <span className="field-label">Il en reste</span>
+        <div className="row-inline level-row">
+          <Gauge level={d.level} low={isLow(d)} />
+          <strong>{d.level} %</strong>
+        </div>
+        <input
+          type="range"
+          className="range"
+          min={0}
+          max={100}
+          step={5}
+          value={d.level}
+          aria-label="Niveau restant"
+          onChange={(e) => set({ level: Number(e.target.value) })}
+        />
+        <div className="chips" style={{ marginTop: 8 }}>
+          {LEVELS.map((l) => (
+            <Chip key={l.v} active={d.level === l.v} onClick={() => set({ level: l.v })}>
+              {l.label}
+            </Chip>
+          ))}
+        </div>
       </div>
-      <Field label="Seuil de réapprovisionnement" hint="À ce niveau ou en dessous, le produit est signalé « bientôt vide ».">
-        <input className="input" inputMode="decimal" value={String(d.threshold)} onChange={(e) => set({ threshold: num(e.target.value) })} />
+      <Field label="Me prévenir quand il reste" hint="À ce niveau ou en dessous, le produit passe en « Bientôt vide » et s’ajoute aux courses en un geste.">
+        <div className="chips">
+          {ALERTS.map((a) => (
+            <Chip key={a} active={d.alertAt === a} onClick={() => set({ alertAt: a })}>
+              {a} %
+            </Chip>
+          ))}
+        </div>
       </Field>
       <Field label="Rangé où ?">
         <input className="input" list="lieux-produits" value={d.location} onChange={(e) => set({ location: e.target.value })} placeholder="Ex. Sous l’évier" />
