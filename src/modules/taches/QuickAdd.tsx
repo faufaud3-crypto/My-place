@@ -2,10 +2,11 @@ import { useState } from 'react';
 import { Plus } from 'lucide-react';
 import { db } from '../../core/db';
 import { blankTask } from './logic';
+import { logProject } from '../projets/logic';
 import { useToast } from '../../components/Toast';
 
 /** Ajout rapide : on tape, on valide, c'est enregistré. */
-export function QuickAdd({ date, categoryId, placeholder }: { date: string | null; categoryId?: string | null; placeholder?: string }) {
+export function QuickAdd({ date, categoryId, projectId, placeholder }: { date: string | null; categoryId?: string | null; projectId?: string | null; placeholder?: string }) {
   const [text, setText] = useState('');
   const toast = useToast();
   return (
@@ -17,8 +18,9 @@ export function QuickAdd({ date, categoryId, placeholder }: { date: string | nul
         if (!title) return;
         const important = title.endsWith('!');
         await db.tasks.add(
-          blankTask({ title: important ? title.replace(/!+$/, '').trim() : title, date, categoryId: categoryId ?? null, priority: important ? 'haute' : 'normale' }),
+          blankTask({ title: important ? title.replace(/!+$/, '').trim() : title, date, categoryId: categoryId ?? null, projectId: projectId ?? null, priority: important ? 'haute' : 'normale' }),
         );
+        if (projectId) await logProject(projectId, `Nouvelle tâche : ${title}`);
         setText('');
         toast('Tâche ajoutée');
       }}

@@ -9,6 +9,7 @@ import { useApplyTheme } from './core/theme/useApplyTheme';
 import { initStorage } from './core/storage';
 import { ToastProvider } from './components/Toast';
 import { IdeaFab } from './modules/idees/IdeaFab';
+import { ProjectsProvider } from './modules/projets/ProjectsProvider';
 
 const RecherchePage = lazy(() => import('./modules/recherche/RecherchePage'));
 const CategoriesPage = lazy(() => import('./modules/reglages/CategoriesPage'));
@@ -38,6 +39,7 @@ export default function App() {
   return (
     <HashRouter>
       <ToastProvider>
+      <ProjectsProvider>
       <ScrollToTop />
       <main className="app">
         <Suspense fallback={null}>
@@ -62,6 +64,7 @@ export default function App() {
       <IdeaFab />
       <BottomNav />
       <UpdatePrompt />
+      </ProjectsProvider>
       </ToastProvider>
     </HashRouter>
   );

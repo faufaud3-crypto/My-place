@@ -40,6 +40,10 @@ export async function completeTask(t: Task): Promise<{ undo: () => Promise<void>
     await db.tasks.put(snapshot);
   };
   const doneDay = today();
+  if (t.projectId) {
+    const { logProject } = await import('../projets/logic');
+    await logProject(t.projectId, `Tâche faite : ${t.title}`);
+  }
   if (t.recurrence && t.date) {
     const after = t.date > doneDay ? t.date : doneDay;
     const next = nextOccurrence(t.recurrence, t.date, after);

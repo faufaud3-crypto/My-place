@@ -15,6 +15,7 @@ import { PostponeSheet } from './PostponeSheet';
 import { useTaskActions } from './useTaskActions';
 import { db } from '../../core/db';
 import { useToast } from '../../components/Toast';
+import { isActive, logProject, useProjectList } from '../projets/logic';
 
 const DUREES = [5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 240];
 const PRIOS: { id: Priority; label: string }[] = [
@@ -39,6 +40,7 @@ export function TaskSheet({
   const initialFiles = useRef(task.fileIds ?? []);
   const actions = useTaskActions();
   const toast = useToast();
+  const projects = useProjectList().filter((p) => isActive(p.status) || p.id === task.projectId);
   const set = (patch: Partial<Task>) => setDraft((d) => ({ ...d, ...patch }));
   const t0 = today();
   const isFocus = draft.focusDate === t0;
@@ -67,6 +69,7 @@ export function TaskSheet({
       } else final.focusOrder = n;
     }
     await saveTask(final);
+    if (final.projectId && (isNew || final.projectId !== task.projectId)) await logProject(final.projectId, `Nouvelle tâche : ${final.title}`);
     const removed = initialFiles.current.filter((f) => !(final.fileIds ?? []).includes(f));
     await deleteFilesIfUnused(removed);
     onSaved?.(final);
@@ -141,6 +144,17 @@ export function TaskSheet({
 
       <Field label="Catégorie">
         <CategoryPicker value={draft.categoryId} onChange={(id) => set({ categoryId: id })} />
+      </Field>
+
+      <Field label="Projet">
+        <select className="input" value={draft.projectId ?? ''} onChange={(e) => set({ projectId: e.target.value || null })}>
+          <option value="">Aucun projet</option>
+          {projects.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
+        </select>
       </Field>
 
       <div className="grid-2">

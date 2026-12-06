@@ -8,6 +8,8 @@ import { TASK_WIDGETS } from './taches/widgets';
 import { IDEA_WIDGETS } from './idees/widgets';
 import { eventSearch, taskSearch } from './taches/search';
 import { ideaSearch } from './idees/search';
+import { PROJECT_WIDGETS } from './projets/widgets';
+import { entrySearch, projectSearch } from './projets/search';
 
 export const MODULES: ModuleDef[] = [
   { id: 'accueil', title: "Aujourd'hui", icon: Sun, path: '/', group: 'Quotidien', page: lazy(() => import('./accueil/AccueilPage')) },
@@ -19,7 +21,10 @@ export const MODULES: ModuleDef[] = [
     id: 'idees', title: 'Boîte à idées', icon: Lightbulb, path: '/idees', group: 'Quotidien',
     page: lazy(() => import('./idees/IdeesPage')), widgets: IDEA_WIDGETS, search: [ideaSearch],
   },
-  { id: 'projets', title: 'Projets', icon: FolderHeart, path: '/projets', group: 'Création', plannedStep: 2 },
+  {
+    id: 'projets', title: 'Projets', icon: FolderHeart, path: '/projets', group: 'Création',
+    page: lazy(() => import('./projets/ProjetsPage')), widgets: PROJECT_WIDGETS, search: [projectSearch, entrySearch],
+  },
   { id: 'tiktok', title: 'TikTok Nostalgie', icon: Clapperboard, path: '/tiktok', group: 'Création', plannedStep: 7 },
   { id: 'maison', title: 'Maison & Ménage', icon: Home, path: '/maison', group: 'Foyer', plannedStep: 3 },
   { id: 'budget', title: 'Budget', icon: Wallet, path: '/budget', group: 'Foyer', plannedStep: 4 },

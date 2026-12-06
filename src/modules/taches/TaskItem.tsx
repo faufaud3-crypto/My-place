@@ -3,6 +3,7 @@ import { relatif, suisse, today } from '../../core/dates';
 import type { Category, Task } from '../../core/types';
 import { formatMinutes } from './logic';
 import { useTaskActions } from './useTaskActions';
+import { useProjectList } from '../projets/logic';
 
 export function CheckCircle({ done, onClick, label }: { done: boolean; onClick: () => void; label: string }) {
   return (
@@ -33,12 +34,14 @@ export function TaskItem({
   showDate?: boolean;
 }) {
   const actions = useTaskActions();
+  const project = useProjectList().find((p) => p.id === task.projectId);
   const cat = task.categoryId ? cats.get(task.categoryId) : undefined;
   const done = task.status === 'fait';
   const subDone = task.subtasks.filter((s) => s.done).length;
   const t0 = today();
   const meta: React.ReactNode[] = [];
   if (cat) meta.push(<span key="c" className="meta-cat"><span className="dot" style={{ background: cat.color }} />{cat.name}</span>);
+  if (project) meta.push(<span key="p" className="meta-cat"><span className="dot dot-sq" style={{ background: project.color }} />{project.name}</span>);
   if (showDate && task.date) meta.push(<span key="d">{relatif(task.date)}</span>);
   if (task.estimatedMin) meta.push(<span key="m">{formatMinutes(task.estimatedMin)}</span>);
   if (task.subtasks.length) meta.push(<span key="s"><ListChecks size={13} /> {subDone}/{task.subtasks.length}</span>);

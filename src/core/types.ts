@@ -76,3 +76,103 @@ export interface Idea {
   createdAt: string;
   updatedAt: string;
 }
+
+/* ---------------- Projets (étape 2) ---------------- */
+
+export type ProjectStatus = 'idee' | 'a_commencer' | 'en_cours' | 'en_pause' | 'termine' | 'archive' | 'publie';
+
+export interface ProjectSection {
+  id: string;
+  name: string;
+}
+
+/** Couverture : un dégradé ('#c1,#c2') ou une image (identifiant de fichier). */
+export interface Cover {
+  kind: 'gradient' | 'image';
+  value: string;
+}
+
+export interface Goal {
+  id: string;
+  text: string;
+  done: boolean;
+}
+
+export interface Project {
+  id: string;
+  name: string;
+  description?: string;
+  categoryId?: string | null;
+  status: ProjectStatus;
+  /** « creation » = projet en cours de création ; « publie » = produit publié. */
+  kind: 'creation' | 'publie';
+  parentId?: string | null;
+  cover: Cover;
+  nextAction?: string;
+  goals: Goal[];
+  /** Sections libres pour ranger les fiches (personnages, lieux…). */
+  sections: ProjectSection[];
+  notes?: string;
+  fileIds: string[];
+  progressMode: 'auto' | 'manuel';
+  progress?: number;
+  pausedAt?: string | null;
+  lastActivityAt: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Une fiche libre dans une section d'un projet. */
+export interface ProjectEntry {
+  id: string;
+  projectId: string;
+  sectionId: string;
+  title: string;
+  content: string;
+  fileIds: string[];
+  /** « Élément validé à conserver ». */
+  validated: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ProjectLog {
+  id: string;
+  projectId: string;
+  at: string;
+  text: string;
+  /** Changement de statut (ignoré pour « dernière étape »). */
+  isStatus?: boolean;
+}
+
+export interface Sale {
+  id: string;
+  projectId: string;
+  /** Mois 'yyyy-MM'. */
+  month: string;
+  units: number;
+  royalties: number;
+  currency: string;
+  marketplace?: string;
+  notes?: string;
+}
+
+export interface Review {
+  id: string;
+  projectId: string;
+  date: string;
+  rating: number | null;
+  source?: string;
+  text?: string;
+}
+
+export interface Promo {
+  id: string;
+  projectId: string;
+  date: string;
+  action: string;
+  channel?: string;
+  cost?: number | null;
+  currency?: string;
+  result?: string;
+}

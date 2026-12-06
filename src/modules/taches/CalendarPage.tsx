@@ -15,6 +15,7 @@ import { TaskItem } from './TaskItem';
 import { EventItem } from './EventItem';
 import { QuickAdd } from './QuickAdd';
 import { useSheets } from './useSheets';
+import { isActive, useProjectList } from '../projets/logic';
 
 type View = 'jour' | 'semaine' | 'mois' | 'liste';
 const VIEWS: { id: View; label: string }[] = [
@@ -36,6 +37,8 @@ export default function CalendarPage() {
 
   const [catFilter, setCatFilter] = useState<string | null>(null);
   const [importantOnly, setImportantOnly] = useState(false);
+  const [projectFilter, setProjectFilter] = useState<string | null>(null);
+  const projects = useProjectList().filter((p) => isActive(p.status));
   const [adding, setAdding] = useState(false);
   const cats = useCategories();
   const catMap = useMemo(() => categoryMap(cats), [cats]);
@@ -60,7 +63,8 @@ export default function CalendarPage() {
   }, [openTaskId, openEventId]);
 
   const allTasks = useLiveQuery(() => db.tasks.toArray(), []) ?? [];
-  const keep = (t: Task) => (!catFilter || t.categoryId === catFilter) && (!importantOnly || t.priority === 'haute');
+  const keep = (t: Task) =>
+    (!catFilter || t.categoryId === catFilter) && (!importantOnly || t.priority === 'haute') && (!projectFilter || t.projectId === projectFilter);
   const tasks = allTasks.filter(keep);
 
   const [from, to] = useMemo(() => {
@@ -73,7 +77,7 @@ export default function CalendarPage() {
   }, [view, day]);
   const occs =
     useLiveQuery(() => (view === 'liste' ? Promise.resolve([]) : eventsBetween(from, to)), [view, from, to]) ?? [];
-  const events = occs.filter((o) => !catFilter || o.event.categoryId === catFilter);
+  const events = occs.filter((o) => (!catFilter || o.event.categoryId === catFilter) && !projectFilter);
 
   const dayContent = (d: string) => ({
     tasks: tasksForDay(tasks, d).sort((a, b) => sortTasks(a.task, b.task)),
@@ -111,10 +115,23 @@ export default function CalendarPage() {
         <Chip active={importantOnly} onClick={() => setImportantOnly(!importantOnly)}>
           <Star size={13} /> Importantes
         </Chip>
+        {projects.length > 0 && (
+          <label className={`chip chip-select ${projectFilter ? 'on' : ''}`}>
+            {projectFilter ? projects.find((p) => p.id === projectFilter)?.name ?? 'Projet' : 'Projet ▾'}
+            <select aria-label="Filtrer par projet" value={projectFilter ?? ''} onChange={(e) => setProjectFilter(e.target.value || null)}>
+              <option value="">Tous les projets</option>
+              {projects.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
       </div>
 
       {view === 'jour' && (
-        <DayPanel day={day} setDay={setDay} content={dayContent(day)} rowProps={rowProps} openOcc={openOcc} catFilter={catFilter} withNav />
+        <DayPanel day={day} setDay={setDay} content={dayContent(day)} rowProps={rowProps} openOcc={openOcc} catFilter={catFilter} projectFilter={projectFilter} withNav />
       )}
 
       {view === 'semaine' && (
@@ -165,11 +182,11 @@ export default function CalendarPage() {
             ];
           }}
         >
-          <DayPanel day={day} setDay={setDay} content={dayContent(day)} rowProps={rowProps} openOcc={openOcc} catFilter={catFilter} />
+          <DayPanel day={day} setDay={setDay} content={dayContent(day)} rowProps={rowProps} openOcc={openOcc} catFilter={catFilter} projectFilter={projectFilter} />
         </MonthView>
       )}
 
-      {view === 'liste' && <ListView tasks={tasks} rowProps={rowProps} catFilter={catFilter} />}
+      {view === 'liste' && <ListView tasks={tasks} rowProps={rowProps} catFilter={catFilter} projectFilter={projectFilter} />}
 
       {adding && (
         <Sheet title="Ajouter" onClose={() => setAdding(false)}>
@@ -178,7 +195,7 @@ export default function CalendarPage() {
               className="list-item"
               onClick={() => {
                 setAdding(false);
-                sheets.newTask({ date: view === 'liste' ? today() : day, categoryId: catFilter });
+                sheets.newTask({ date: view === 'liste' ? today() : day, categoryId: catFilter, projectId: projectFilter });
               }}
             >
               <span className="list-icon">
@@ -228,8 +245,9 @@ function NavRow({ label, onPrev, onNext, onToday }: { label: string; onPrev: () 
 type RowProps = { cats: ReturnType<typeof categoryMap>; onOpen: (t: Task) => void; onPostpone: (t: Task) => void };
 
 function DayPanel({
-  day, setDay, content, rowProps, openOcc, catFilter, withNav,
+  day, setDay, content, rowProps, openOcc, catFilter, projectFilter, withNav,
 }: {
+  projectFilter: string | null;
   day: string;
   setDay: (d: string) => void;
   content: { tasks: { task: Task; ghost: boolean }[]; events: EventOccurrence[] };
@@ -249,7 +267,7 @@ function DayPanel({
       ) : (
         <h2 className="section-title">{label}</h2>
       )}
-      <QuickAdd date={day} categoryId={catFilter} />
+      <QuickAdd date={day} categoryId={catFilter} projectId={projectFilter} />
       {content.events.length > 0 && (
         <div className="list" style={{ marginBottom: 12 }}>
           {content.events.map((o) => (
@@ -334,7 +352,7 @@ function MonthView({
   );
 }
 
-function ListView({ tasks, rowProps, catFilter }: { tasks: Task[]; rowProps: RowProps; catFilter: string | null }) {
+function ListView({ tasks, rowProps, catFilter, projectFilter }: { tasks: Task[]; rowProps: RowProps; catFilter: string | null; projectFilter: string | null }) {
   const [showDone, setShowDone] = useState(false);
   const t0 = today();
   const endWeek = shift(weekStart(t0), 6);
@@ -354,7 +372,7 @@ function ListView({ tasks, rowProps, catFilter }: { tasks: Task[]; rowProps: Row
   const empty = groups.every((g) => !g.items.length);
   return (
     <>
-      <QuickAdd date={null} categoryId={catFilter} placeholder="Ajouter une tâche sans date…" />
+      <QuickAdd date={null} categoryId={catFilter} projectId={projectFilter} placeholder="Ajouter une tâche sans date…" />
       {empty && (
         <div className="empty">
           <p>Aucune tâche en cours. Tout est calme ✨</p>

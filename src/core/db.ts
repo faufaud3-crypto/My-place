@@ -1,5 +1,5 @@
 import Dexie, { type Table } from 'dexie';
-import type { CalEvent, Category, Idea, Task } from './types';
+import type { CalEvent, Category, Idea, Project, ProjectEntry, ProjectLog, Promo, Review, Sale, Task } from './types';
 
 /** Petite table clé → valeur pour les réglages et infos de l'app. */
 export interface KV {
@@ -23,6 +23,12 @@ export class MyPlaceDB extends Dexie {
   events!: Table<CalEvent, string>;
   categories!: Table<Category, string>;
   ideas!: Table<Idea, string>;
+  projects!: Table<Project, string>;
+  projectEntries!: Table<ProjectEntry, string>;
+  projectLogs!: Table<ProjectLog, string>;
+  sales!: Table<Sale, string>;
+  reviews!: Table<Review, string>;
+  promos!: Table<Promo, string>;
 
   constructor() {
     super('my-place');
@@ -37,6 +43,15 @@ export class MyPlaceDB extends Dexie {
       events: 'id, date, categoryId',
       categories: 'id, order',
       ideas: 'id, status, createdAt',
+    });
+    // Étape 2 : projets, fiches, historique, suivi des produits publiés.
+    this.version(3).stores({
+      projects: 'id, status, kind, parentId, lastActivityAt',
+      projectEntries: 'id, projectId, sectionId, updatedAt',
+      projectLogs: 'id, projectId, at',
+      sales: 'id, projectId, month',
+      reviews: 'id, projectId, date',
+      promos: 'id, projectId, date',
     });
   }
 }
@@ -53,6 +68,12 @@ export async function ensureDefaults(): Promise<void> {
       { id: newId(), name: 'Pro', color: '#5468B8', order: 1 },
       { id: newId(), name: 'Maison', color: '#A3683E', order: 2 },
     ]);
+  }
+  // Les projets de départ ne sont créés qu'une fois (on peut ensuite les supprimer).
+  if (!(await db.kv.get('seed.projects.v1'))) {
+    const { seedProjects } = await import('../modules/projets/seed');
+    await seedProjects();
+    await setKV('seed.projects.v1', true);
   }
 }
 
