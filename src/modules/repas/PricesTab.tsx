@@ -45,7 +45,7 @@ function PriceList({ onOpen, onNew }: { onOpen: (f: Food) => void; onNew: () => 
   const [q, setQ] = useState('');
   if (!foods) return null;
   const shown = foods.filter((f) => !q || normalize([f.name, ...f.aliases, f.rayon].join(' ')).includes(normalize(q)));
-  const withPrice = foods.filter((f) => STORE_IDS.some((s) => priceOf(f, s))).length;
+  const withPrice = foods.filter((f) => STORE_IDS.some((s) => priceOf(f, s) && !priceOf(f, s)?.estimated)).length;
 
   return (
     <>
@@ -78,7 +78,7 @@ function PriceList({ onOpen, onNew }: { onOpen: (f: Food) => void; onNew: () => 
             <div className="list">
               {list.map((f) => {
                 const ps = STORE_IDS.map((s) => ({ s, p: priceOf(f, s) }));
-                const both = ps.every((x) => x.p) && ps[0].p!.per === ps[1].p!.per;
+                const both = ps.every((x) => x.p && !x.p.estimated) && ps[0].p!.per === ps[1].p!.per;
                 const chf = both ? ps.map((x) => toChf(x.p!.amount, STORES[x.s].currency, rate)) : [];
                 const cheaper = both && Math.abs(chf[0] - chf[1]) >= 0.05 ? (chf[0] < chf[1] ? 'lidl' : 'leclerc') : null;
                 return (
@@ -89,7 +89,7 @@ function PriceList({ onOpen, onNew }: { onOpen: (f: Food) => void; onNew: () => 
                         {ps.map(({ s, p }) =>
                           p ? (
                             <span key={s} className={cheaper === s ? 'cheaper' : ''}>
-                              {STORES[s].name} {money(p.amount, STORES[s].currency)}{perLabel(p.per)}{p.promo ? ' 🏷️' : ''}
+                              {STORES[s].name} {p.estimated ? '≈ ' : ''}{money(p.amount, STORES[s].currency)}{perLabel(p.per)}{p.promo ? ' 🏷️' : ''}
                             </span>
                           ) : null,
                         )}

@@ -36,7 +36,7 @@ export const foodSearch: SearchProvider = {
       .map((f) => ({
         id: f.id,
         title: f.name,
-        subtitle: STORE_IDS.map((s) => { const p = priceOf(f, s); return p ? `${STORES[s].name} ${money(p.amount, STORES[s].currency)}` : ''; }).filter(Boolean).join(' · ') || 'pas encore de prix',
+        subtitle: STORE_IDS.map((s) => { const p = priceOf(f, s); return p ? `${STORES[s].name} ${p.estimated ? '≈ ' : ''}${money(p.amount, STORES[s].currency)}` : ''; }).filter(Boolean).join(' · ') || 'pas encore de prix',
         to: `/repas?aliment=${f.id}`,
       }));
   },

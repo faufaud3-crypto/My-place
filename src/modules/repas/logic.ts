@@ -5,6 +5,7 @@ import { normalize } from '../../core/modules';
 import type {
   Currency, Food, Meal, MealSlot, PantryItem, PantryPlace, PriceInfo, Receipt, ReceiptLine, Recipe, RecipeIngredient, ShoppingItem, StoreId,
 } from '../../core/types';
+import { estimateFor, type PriceEstimate } from './estimates';
 import { getBudgetSettings, recordReceipt, round2, saveTransaction } from '../budget/logic';
 import { addQty, cleanUnit, fromBase, sameKind, toBase } from './units';
 
@@ -145,12 +146,25 @@ export async function ensureFood(name: string, patch: Partial<Food> = {}): Promi
 }
 
 /** Prix habituel, sinon le dernier prix en promo. */
-export function priceOf(food: Food | undefined, store: StoreId): (PriceInfo & { promo?: boolean }) | null {
-  if (!food) return null;
-  const p = food.prices?.[store];
+export type KnownPrice = PriceInfo & { promo?: boolean; estimated?: boolean };
+
+/** Le prix à utiliser : le vrai prix connu, sinon le dernier prix promo, sinon le prix estimé intégré à l'app. */
+export function priceOf(food: Food | undefined, store: StoreId, name?: string): KnownPrice | null {
+  const p = food?.prices?.[store];
   if (p) return p;
-  const q = food.promos?.[store];
-  return q ? { ...q, promo: true } : null;
+  const q = food?.promos?.[store];
+  if (q) return { ...q, promo: true };
+  const e = estimateOf(food, name);
+  return e ? { amount: e.prices[store], per: e.per, date: '', estimated: true } : null;
+}
+
+/** L'estimation qui correspond à un aliment (son nom, puis ses autres noms) ou à un nom libre. */
+export function estimateOf(food: Food | undefined, name?: string): PriceEstimate | undefined {
+  if (food) for (const n of [food.name, ...food.aliases]) {
+    const e = estimateFor(n);
+    if (e) return e;
+  }
+  return name ? estimateFor(name) : undefined;
 }
 
 /** Mémorise un prix (le plus récent gagne ; une promo est rangée à part). */
@@ -168,9 +182,16 @@ export async function rememberPrice(foodId: string, store: StoreId, info: PriceI
  * `whole` : on achète des paquets entiers (liste de courses) ; sinon on compte
  * juste la part utilisée (coût d'une recette).
  */
-export function costOf(food: Food | undefined, store: StoreId, qty: number | null | undefined, unit: string | undefined, whole: boolean): number | null {
-  const p = priceOf(food, store);
-  if (!food || !p) return null;
+export function costOf(food: Food | undefined, store: StoreId, qty: number | null | undefined, unit: string | undefined, whole: boolean, name?: string): number | null {
+  const p = priceOf(food, store, name);
+  if (!p) return null;
+  // Taille du paquet / poids d'une pièce : celle de l'aliment, sinon celle de l'estimation.
+  const est = estimateOf(food, name);
+  const e = food?.packQty && food.packUnit ? null : est;
+  const packQty = food?.packQty || e?.packQty;
+  const packUnit = (food?.packQty && food.packUnit) || e?.packUnit;
+  // Liste de courses sans quantité, article au kilo ou au litre : on compte un achat habituel (ex. un sac de pommes de terre).
+  if (whole && qty == null && p.per !== 'unite' && est?.buy && est.per === p.per) return round2((est.buy / 1000) * p.amount);
   const q = qty ?? 1;
   const u = cleanUnit(unit || 'pièce');
   const b = toBase(q, u);
@@ -178,15 +199,15 @@ export function costOf(food: Food | undefined, store: StoreId, qty: number | nul
     const want = p.per === 'kg' ? 'masse' : 'volume';
     if (b.kind === want) return round2((b.v / 1000) * p.amount);
     // « 2 poireaux » au prix du kilo : on utilise le poids d'une pièce s'il est connu.
-    if (u === 'pièce' && food.packQty && food.packUnit) {
-      const pk = toBase(food.packQty, food.packUnit);
+    if (u === 'pièce' && packQty && packUnit) {
+      const pk = toBase(packQty, packUnit);
       if (pk.kind === want) return round2(((q * pk.v) / 1000) * p.amount);
     }
     return null;
   }
   // Prix à la pièce / au paquet.
-  if (food.packQty && food.packUnit) {
-    const pk = toBase(food.packQty, food.packUnit);
+  if (packQty && packUnit) {
+    const pk = toBase(packQty, packUnit);
     if (sameKind(b, pk) && pk.v > 0) {
       const packs = b.v / pk.v;
       return round2((whole ? Math.max(1, Math.ceil(packs - 0.001)) : packs) * p.amount);
@@ -228,7 +249,7 @@ export function recipeCost(r: Recipe, servings: number, foods: Food[], store: St
   for (const ing of r.ingredients) {
     if (ing.optional || isStaple(ing.name, staples)) continue;
     const food = (ing.foodId && foods.find((f) => f.id === ing.foodId)) || findFood(foods, ing.name);
-    const c = costOf(food, store, scale(ing.qty, r.servings, servings), ing.unit, false);
+    const c = costOf(food, store, scale(ing.qty, r.servings, servings), ing.unit, false, ing.name);
     if (c == null) missing.push(ing.name);
     else {
       total += c;
@@ -510,16 +531,21 @@ export function foodOf(i: { name: string; foodId?: string | null }, foods: Food[
 }
 
 /** Total estimé de la liste dans un magasin. */
-export function estimate(items: ShoppingItem[], foods: Food[], store: StoreId): { total: number; unknown: number } {
+export function estimate(items: ShoppingItem[], foods: Food[], store: StoreId): { total: number; unknown: number; estimated: number } {
   let total = 0;
   let unknown = 0;
+  let estimated = 0;
   for (const i of items) {
     const q = shoppingQty(i);
-    const c = costOf(foodOf(i, foods), store, q.qty, q.unit, true);
+    const food = foodOf(i, foods);
+    const c = costOf(food, store, q.qty, q.unit, true, i.name);
     if (c == null) unknown++;
-    else total += c;
+    else {
+      total += c;
+      if (priceOf(food, store, i.name)?.estimated) estimated++;
+    }
   }
-  return { total: round2(total), unknown };
+  return { total: round2(total), unknown, estimated };
 }
 
 /* ---------------- Tickets ---------------- */

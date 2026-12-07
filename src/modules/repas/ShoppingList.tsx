@@ -13,6 +13,7 @@ import {
   RAYONS, STORES, STORE_IDS, costOf, ensureFood, estimate, finishShopping, foodOf, guessRayon, priceOf, rayonOf, rememberPrice, saveRepasPrefs,
   shoppingQty, useFoods, useRepasPrefs,
 } from './logic';
+import { estimateFor } from './estimates';
 import { ProposeShoppingSheet } from './PlanningTab';
 import { UNITS, cleanUnit, parseQty, qtyLabel } from './units';
 
@@ -50,7 +51,7 @@ export function ShoppingList({ onOpenReceipt }: { onOpenReceipt?: (r: Receipt) =
     else
       await db.shopping.add({
         id: crypto.randomUUID(), name: food?.name ?? label, qty: m ? parseQty(m[1]) : null, unit: m?.[2] && m[2].toLowerCase() !== 'x' ? cleanUnit(m[2]) : 'pièce',
-        foodId: food?.id ?? null, rayon: food?.rayon ?? guessRayon(label), done: false, source: 'manuel', createdAt: nowIso(),
+        foodId: food?.id ?? null, rayon: food?.rayon ?? estimateFor(label)?.rayon ?? guessRayon(label), done: false, source: 'manuel', createdAt: nowIso(),
       });
     setName('');
   }
@@ -62,8 +63,8 @@ export function ShoppingList({ onOpenReceipt }: { onOpenReceipt?: (r: Receipt) =
   const line = (i: ShoppingItem) => {
     const food = foodOf(i, foods);
     const q = shoppingQty(i);
-    const c = costOf(food, store, q.qty, q.unit, true);
-    const p = priceOf(food, store);
+    const c = costOf(food, store, q.qty, q.unit, true, i.name);
+    const p = priceOf(food, store, i.name);
     return (
       <div key={i.id} className={`task ${i.done ? 'is-done' : ''}`}>
         <CheckCircle done={i.done} label={i.done ? 'Pas encore pris' : 'Dans le panier'} onClick={() => check(i, !i.done)} />
@@ -75,13 +76,13 @@ export function ShoppingList({ onOpenReceipt }: { onOpenReceipt?: (r: Receipt) =
           {(i.source === 'menage' || i.note || (p && p.per !== 'unite')) && (
             <div className="task-meta">
               {i.source === 'menage' && <span>Produit ménager</span>}
-              {p && p.per !== 'unite' && <span>{money(p.amount, cur)} {perLabel(p.per)}</span>}
+              {p && p.per !== 'unite' && <span>{p.estimated ? '≈ ' : ''}{money(p.amount, cur)} {perLabel(p.per)}</span>}
               {i.note && <span>{i.note}</span>}
             </div>
           )}
         </button>
-        <button className={`price-pill ${c == null ? 'unknown' : ''}`} onClick={() => setEdit(i)} aria-label={c == null ? 'Ajouter un prix' : 'Modifier le prix'}>
-          {c == null ? '+ prix' : money(c, cur)}
+        <button className={`price-pill ${c == null ? 'unknown' : ''} ${p?.estimated && c != null ? 'estimated' : ''}`} onClick={() => setEdit(i)} aria-label={c == null ? 'Ajouter un prix' : p?.estimated ? `Prix estimé ${money(c, cur)}, modifier` : 'Modifier le prix'}>
+          {c == null ? '+ prix' : `${p?.estimated ? '≈ ' : ''}${money(c, cur)}`}
           {p?.promo && c != null ? ' 🏷️' : ''}
         </button>
       </div>
@@ -110,6 +111,7 @@ export function ShoppingList({ onOpenReceipt }: { onOpenReceipt?: (r: Receipt) =
             <span>{money(cart.total, cur)}</span>
           </div>
         )}
+        {est.estimated > 0 && <p className="hint small" style={{ margin: '4px 0 0' }}>≈ = prix estimé ({est.estimated} article{est.estimated > 1 ? 's' : ''}). Il est remplacé par le vrai prix dès que tu l’entres ou que tu importes un ticket.</p>}
         {est.unknown > 0 && <p className="hint small" style={{ margin: '4px 0 0' }}>{est.unknown} article{est.unknown > 1 ? 's' : ''} sans prix chez {STORES[store].name} : touche « + prix » pour l’ajouter.</p>}
         {items.length > 0 && (
           <button className="btn btn-block" style={{ marginTop: 10 }} onClick={() => setCheckout(true)} disabled={!done.length}>
@@ -169,23 +171,23 @@ function ShoppingItemSheet({ item, store, foods, onClose }: { item: ShoppingItem
   const q0 = shoppingQty(item);
   const [d, setD] = useState({ name: item.name, qty: q0.qty, unit: q0.unit, rayon: item.rayon ?? food?.rayon ?? guessRayon(item.name), note: item.note ?? '' });
   const [st, setSt] = useState<StoreId>(store);
-  const known = priceOf(food, st);
-  const [price, setPrice] = useState<string>(known ? String(known.amount) : '');
+  const known = priceOf(food, st, item.name);
+  const [price, setPrice] = useState<string>(known && !known.estimated ? String(known.amount) : '');
   const [per, setPer] = useState<PriceInfo['per']>(known?.per ?? 'unite');
   const toast = useToast();
   const set = (patch: Partial<typeof d>) => setD((x) => ({ ...x, ...patch }));
 
   function switchStore(s: StoreId) {
     setSt(s);
-    const k = priceOf(food, s);
-    setPrice(k ? String(k.amount) : '');
+    const k = priceOf(food, s, item.name);
+    setPrice(k && !k.estimated ? String(k.amount) : '');
     setPer(k?.per ?? 'unite');
   }
 
   async function save() {
     const f = food ?? (await ensureFood(d.name.trim(), { rayon: d.rayon }));
     const amount = parseAmount(price);
-    if (amount > 0 && (!known || known.amount !== amount || known.per !== per)) await rememberPrice(f.id, st, { amount, per, date: today() });
+    if (amount > 0 && (!known || known.estimated || known.amount !== amount || known.per !== per)) await rememberPrice(f.id, st, { amount, per, date: today() });
     if (f.rayon !== d.rayon && !item.productId) await db.foods.update(f.id, { rayon: d.rayon, updatedAt: nowIso() });
     await db.shopping.update(item.id, { name: d.name.trim(), qty: d.qty, unit: d.unit, quantity: undefined, rayon: d.rayon, note: d.note || undefined, foodId: item.productId ? null : f.id });
     onClose();
@@ -221,7 +223,7 @@ function ShoppingItemSheet({ item, store, foods, onClose }: { item: ShoppingItem
         <span className="field-label">Prix</span>
         <Segmented label="Magasin du prix" value={st} onChange={switchStore} options={STORE_IDS.map((s) => ({ id: s, label: STORES[s].name }))} />
         <div className="amount-row" style={{ marginTop: 8 }}>
-          <input className="input amount-input" inputMode="decimal" placeholder="0.00" aria-label="Prix" value={price} onChange={(e) => setPrice(e.target.value)} />
+          <input className="input amount-input" inputMode="decimal" placeholder={known?.estimated ? `≈ ${known.amount.toFixed(2)}` : '0.00'} aria-label="Prix" value={price} onChange={(e) => setPrice(e.target.value)} />
           <span className="hint">{cur}</span>
         </div>
         <div className="chips" style={{ marginTop: 8 }}>
@@ -229,7 +231,8 @@ function ShoppingItemSheet({ item, store, foods, onClose }: { item: ShoppingItem
           <Chip active={per === 'kg'} onClick={() => setPer('kg')}>le kilo</Chip>
           <Chip active={per === 'l'} onClick={() => setPer('l')}>le litre</Chip>
         </div>
-        {known && <span className="field-hint">Dernier prix connu : {money(known.amount, cur)} {perLabel(known.per)} le {suisse(known.date)}{known.promo ? ' (promo)' : ''}</span>}
+        {known?.estimated && <span className="field-hint">Prix estimé : ≈ {money(known.amount, cur)} {perLabel(known.per)}. Entre le vrai prix si tu le connais, l’app le retiendra.</span>}
+        {known && !known.estimated && <span className="field-hint">Dernier prix connu : {money(known.amount, cur)} {perLabel(known.per)} le {suisse(known.date)}{known.promo ? ' (promo)' : ''}</span>}
         {!known && <span className="field-hint">L’app s’en souviendra et pré-remplira ce prix la prochaine fois.</span>}
       </div>
       <Field label="Rayon">
@@ -264,8 +267,9 @@ function CheckoutSheet({ store: store0, onClose, onSaved }: { store: StoreId; on
   const gap = estTotal != null && amount > 0 ? round2(amount - estTotal) : null;
   const partial = est.unknown > 0 && est.total > 0;
   const priceFor = (i: ShoppingItem) => {
+    // Seuls les vrais prix sont pré-remplis : une estimation ne doit pas devenir un « prix connu ».
     const k = priceOf(foodOf(i, foods), store);
-    return prices[i.id] ?? { v: k ? String(k.amount) : '', per: k?.per ?? 'unite', promo: false };
+    return prices[i.id] ?? { v: k && !k.estimated ? String(k.amount) : '', per: k?.per ?? 'unite', promo: false };
   };
   const hasProducts = items.some((i) => i.productId);
 

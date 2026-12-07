@@ -901,3 +901,6 @@ body { isolation: isolate; }
 .fm-w-row a { color: inherit; text-decoration: none; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fm-sheet-poster .link-btn { display: inline-flex; align-items: center; gap: 3px; font-size: 13px; white-space: nowrap; padding: 4px 0; }
 .fm-sheet-poster .icon-btn { width: 28px; height: 28px; }
+
+/* ---------- Prix estimés ---------- */
+.price-pill.estimated { background: transparent; box-shadow: inset 0 0 0 1.5px var(--primary-soft); color: var(--text-soft); font-weight: 500; }
